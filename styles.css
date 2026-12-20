@@ -166,7 +166,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 #peek, #mine { position: absolute; transform: translateX(-50%); border: 0; background: none; padding: 0 6px 6px; pointer-events: auto; font-size: 14px; font-weight: 600; white-space: nowrap; }
 #peek span, #mine span { display: block; padding: 3px 9px; border-radius: 13px; border: 1px solid var(--soft); background: var(--cloth-dark); }
 #peek:hover span, #mine:hover span { background: var(--paper); color: var(--ink); }
+#mine { transform: translate(-50%, -100%); padding: 0 6px; }
 #mine span { border-color: var(--gold); }
+#mine.can66 span { background: var(--gold); color: var(--ink); }
 /* Cards left in the draw pile. */
 #left { position: absolute; transform: translateX(-50%); padding: 2px 9px; border-radius: 11px; background: var(--cloth-dark); border: 1px solid var(--soft); font-size: 14px; font-weight: 600; white-space: nowrap; pointer-events: none; }
 #left.low { background: var(--gold); border-color: var(--gold); color: var(--ink); }
@@ -188,7 +190,7 @@ figure.top div { box-shadow: 0 0 0 3px var(--red); }
 /* ---- your move ---- */
 #actions { position: fixed; left: 0; right: 0; z-index: 310; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 0 10px; pointer-events: none; }
 #actions > * { pointer-events: auto; }
-#prompt { font-weight: 600; text-shadow: 0 1px 3px #000a; text-align: center; }
+#prompt { pointer-events: none; font-weight: 600; text-shadow: 0 1px 3px #000a; text-align: center; }
 #prompt:empty, #buttons:empty { display: none; }
 #buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 #buttons button {

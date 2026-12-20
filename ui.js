@@ -413,14 +413,18 @@
   // Your own side's won tricks can be looked at any time during the deal.
   function renderMine(v, at, m) {
     const t = v.phase !== 'over' && v.taken.find((x) => G.team(x.w) === 0);
+    const can = v === s && can66();
     $('mine').hidden = !t;
-    $('mine').querySelector('span').textContent = v.n === 4 ? 'Our tricks' : 'Your tricks';
+    $('mine').classList.toggle('can66', can);
+    $('mine').querySelector('span').textContent = `${v.n === 4 ? 'Our tricks' : 'Your tricks'}${can ? ' · 66?' : ''}`;
     if (!t) return;
     const a = at[t.cards[0]];
     const n = v.taken.filter((x) => G.team(x.w) === 0).length;
-    $('mine').style.left = `${Math.min(m.W - 56, Math.max(56, a.x - (n - 1) * m.cw * 0.05))}px`;
-    $('mine').style.top = `${a.y - m.cw * 0.26}px`;
-    $('mine').style.paddingTop = `${m.cw * 0.52}px`;
+    // Above the pile, clear of the hint text under the table; the pile itself can be tapped too.
+    const half = $('mine').offsetWidth / 2 + 4;
+    $('mine').style.left = `${Math.min(m.W - half, Math.max(half, a.x - (n - 1) * m.cw * 0.05))}px`;
+    $('mine').style.top = `${a.y + m.cw * 0.2}px`;
+    $('mine').style.paddingBottom = `${m.cw * 0.4 + 4}px`;
   }
   // How many cards are left to draw, written under the pile.
   function renderLeft(v, at, m) {
@@ -439,6 +443,8 @@
     const top = t.w === null ? null : G.best(t.cards.map((c) => ({ c })), s.trump).c;
     return t.cards.map((c, i) => `<figure${c === top ? ' class="top"' : ''}><div role="img" aria-label="${rankName(G.rank(c))} of ${suitName(G.suit(c))}${c === top ? ', won' : ''}">${Art.face(c, opts.deck)}</div><figcaption>${t.players ? names()[t.players[i]] : ''}</figcaption></figure>`).join('');
   }
+  // With "I count": may you declare 66 now?
+  const can66 = () => waiting && !lesson && s.phase === 'play' && s.turn === 0 && G.legalMoves(s).some((m) => m.t === 'declare');
   // Every trick of the deal once it is over; during it, only your own side's.
   function showTricks(ours) {
     const worth = (t) => t.cards.reduce((a, c) => a + G.points(c), 0);
@@ -452,6 +458,7 @@
     } else if (hide) about = `${trumps} You chose to count for yourself, so no totals here.`;
     $('tricks-title').textContent = ours ? (s.n === 4 ? 'Tricks you and Resi won' : 'Tricks you won') : 'Tricks in this deal';
     $('tricks-close').textContent = ours ? 'Back to game' : 'Back to result';
+    $('tricks-declare').hidden = !(ours && can66());
     $('tricks-trump').textContent = about;
     const rows = s.taken.map((t, i) => ({ t, title: `${i + 1}. ${names()[t.w]} won`, note: hide ? '' : `${worth(t)} points` }))
       .filter(({ t }) => !ours || G.team(t.w) === 0);
@@ -467,6 +474,10 @@
   }
   $('tricks-btn').addEventListener('click', () => showTricks(false));
   $('mine').addEventListener('click', () => showTricks(true));
+  $('tricks-declare').addEventListener('click', () => {
+    $('tricks').close();
+    if (can66()) askDeclare();
+  });
   $('tricks-close').addEventListener('click', () => $('tricks').close());
 
   function showFirstTrick() {
@@ -799,10 +810,9 @@
         { label: re ? 'Leave it' : 'No', move: { t: 'pass' }, main: true },
         { label: re ? 'Rekontra' : 'Kontra', small: `×${s.mult * 2}`, move: { t: 'kontra' } }]);
     } else {
-      const extra = [];
-      if (has('declare')) extra.push({ label: 'Declare 66', run: askDeclare });
+      // Declaring 66 is done from Your tricks, where you can count them first.
       ask(s.trick.length ? 'Your turn' : has('exchange') ? `Your lead. Tap the trump to swap your ${rankName(0)}, or the pile to close it.`
-        : has('close') ? 'Your lead. Tap the pile to close it.' : 'Your lead', extra);
+        : has('close') ? 'Your lead. Tap the pile to close it.' : 'Your lead', []);
     }
   }
 
