@@ -72,6 +72,7 @@
     <div class="foot">
     <div class="row">
       <button type="button" id="learn-btn">Learn to play</button>
+      <button type="button" id="record-btn">Record</button>
       <button type="button" id="rules-btn">Rules</button>
     </div>
     <div class="row">
@@ -98,6 +99,7 @@
     <h2 id="result-title"></h2>
     <p id="result-why"></p>
     <p id="result-word" hidden></p>
+    <p id="result-rating" hidden></p>
     <table id="result-table"></table>
     <div class="row">
       <button type="button" id="result-menu">Menu</button>
@@ -117,6 +119,24 @@
     <p id="tricks-trump"></p>
     <div class="scroll" id="tricks-list" tabindex="0"></div>
     <button type="button" class="main" id="tricks-close" autofocus>Back to game</button>
+  </dialog>
+
+  <dialog id="record" aria-labelledby="record-title">
+    <h2 id="record-title">Your record</h2>
+    <div class="scroll">
+      <div class="rec-top"><strong id="rec-rating"></strong><p id="rec-words"></p></div>
+      <div id="rec-scale"></div>
+      <p id="rec-odds"></p>
+      <div id="rec-graph"></div>
+      <p id="rec-totals"></p>
+      <table id="rec-groups"></table>
+      <section id="rec-recent"><h3>Recent matches</h3><ol id="rec-matches"></ol></section>
+      <p class="rec-note">Your rating goes up when you win a deal and down when you lose one, by more when the odds were against you. Lessons do not count. In Bauernschnapsen it counts your side, so Resi's level matters too.</p>
+    </div>
+    <div class="row">
+      <button type="button" id="rec-clear">Clear record</button>
+      <button type="button" class="main" id="rec-close">Back to menu</button>
+    </div>
   </dialog>
 
   <dialog id="rules" aria-labelledby="rules-title">

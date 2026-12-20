@@ -1014,6 +1014,97 @@
   $('lessons').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) startLesson(Number(b.dataset.i)); });
   $('coach-quit').addEventListener('click', quitLesson);
 
+  // ---- your record ----
+  // A rating on the Elo scale, updated after every deal. The computer levels were measured by
+  // playing them against each other: Hard wins 64% of deals against Medium, Medium 61% against Easy.
+  const RECORD = 'schnapsen.record.v1';
+  const STRENGTH = { easy: 1000, medium: 1080, hard: 1180 };
+  const START = 1000;
+  const blank = () => ({ rating: START, best: START, deals: 0, won: 0, trail: [START], groups: {}, matches: [] });
+  const record = () => Object.assign(blank(), load(RECORD));
+  const chanceOf = (a, b) => 1 / (1 + 10 ** ((b - a) / 400)); // how often a beats b
+  // Who you were up against in this deal, as a group of the record.
+  function lineUp(n) {
+    const key = n === 2 ? `2:${opts.poldi}` : `4:${opts.poldi}:${opts.ferdl}:${opts.resi}`;
+    const label = n === 2 ? `Poldi, ${opts.poldi}` : `Poldi ${opts.poldi}, Ferdl ${opts.ferdl}; Resi ${opts.resi}`;
+    const them = n === 2 ? STRENGTH[opts.poldi] : (STRENGTH[opts.poldi] + STRENGTH[opts.ferdl]) / 2;
+    return { key, label, them, mate: n === 4 ? STRENGTH[opts.resi] : null };
+  }
+  // Called once for every deal you finish (not in lessons). Returns the change in rating.
+  function recordDeal(won, done) {
+    const rec = record();
+    const who = lineUp(match.n);
+    const us = who.mate === null ? rec.rating : (rec.rating + who.mate) / 2;
+    const k = rec.deals < 20 ? 32 : 16; // settles faster at first
+    const change = Math.round(k * ((won ? 1 : 0) - chanceOf(us, who.them)));
+    rec.rating += change;
+    rec.best = Math.max(rec.best, rec.rating);
+    rec.deals++;
+    if (won) rec.won++;
+    rec.trail = rec.trail.concat(rec.rating).slice(-80);
+    const g = rec.groups[who.key] || (rec.groups[who.key] = { label: who.label, n: match.n, deals: 0, won: 0, matches: 0, matchesWon: 0 });
+    g.deals++;
+    if (won) g.won++;
+    if (done) {
+      const mine = match.score[0] > match.score[1];
+      g.matches++;
+      if (mine) g.matchesWon++;
+      rec.matches = [{ at: Date.now(), label: who.label, n: match.n, score: match.score.slice(), won: mine, rating: rec.rating }].concat(rec.matches).slice(0, 30);
+    }
+    store(RECORD, rec);
+    return change;
+  }
+  // Where a rating sits among the computer levels, in words.
+  function standing(r) {
+    const near = Object.entries(STRENGTH).reduce((a, b) => (Math.abs(b[1] - r) < Math.abs(a[1] - r) ? b : a));
+    if (r < STRENGTH.easy - 40) return 'Still learning: Easy has the edge for now.';
+    if (r > STRENGTH.hard + 40) return 'Stronger than Hard. Well played!';
+    if (Math.abs(near[1] - r) <= 20) return `About as strong as ${near[0][0].toUpperCase() + near[0].slice(1)}.`;
+    const [lo, hi] = r < STRENGTH.medium ? ['Easy', 'Medium'] : ['Medium', 'Hard'];
+    return `Between ${lo} and ${hi}.`;
+  }
+  function showRecord() {
+    const rec = record();
+    const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '–');
+    const sure = rec.deals >= 20;
+    $('rec-rating').textContent = rec.rating;
+    $('rec-words').textContent = rec.deals ? standing(rec.rating) + (sure ? '' : ` (A first guess: it settles after 20 deals, ${20 - rec.deals} to go.)`)
+      : 'Finish a deal against the computer to get a rating.';
+    // The scale: Easy, Medium and Hard marked, and you.
+    const lo = Math.min(960, rec.rating - 25);
+    const hi = Math.max(1220, rec.rating + 25);
+    const at = (r) => `${(100 * (r - lo)) / (hi - lo)}%`;
+    $('rec-scale').innerHTML = Object.entries(STRENGTH).map(([k, v]) => `<span class="lv" style="left:${at(v)}">${k[0].toUpperCase() + k.slice(1)}</span>`).join('')
+      + (rec.deals ? `<span class="you" style="left:${at(rec.rating)}">You</span>` : '');
+    $('rec-odds').textContent = rec.deals ? `At this rating you would win about ${Math.round(100 * chanceOf(rec.rating, STRENGTH.easy))}% of deals against Easy, ${Math.round(100 * chanceOf(rec.rating, STRENGTH.medium))}% against Medium and ${Math.round(100 * chanceOf(rec.rating, STRENGTH.hard))}% against Hard.` : '';
+    // The rating over the last deals.
+    const tr = rec.trail;
+    const top = Math.max(...tr, STRENGTH.hard) + 10;
+    const bottom = Math.min(...tr, STRENGTH.easy) - 10;
+    const y = (r) => (60 * (top - r)) / (top - bottom);
+    const x = (i) => (tr.length < 2 ? 0 : (300 * i) / (tr.length - 1));
+    $('rec-graph').innerHTML = tr.length < 2 ? '' : `<svg viewBox="-2 -2 304 64" preserveAspectRatio="none" role="img" aria-label="Your rating over the last ${tr.length - 1} deals">${
+      Object.values(STRENGTH).map((v) => `<line x1="0" x2="300" y1="${y(v)}" y2="${y(v)}"/>`).join('')
+    }<polyline points="${tr.map((r, i) => `${x(i).toFixed(1)},${y(r).toFixed(1)}`).join(' ')}"/></svg>`;
+    $('rec-totals').innerHTML = `<b>${rec.won}</b> of ${rec.deals} deals won (${pct(rec.won, rec.deals)}). Best rating <b>${rec.best}</b>.`;
+    const groups = Object.values(rec.groups).sort((a, b) => b.deals - a.deals);
+    $('rec-groups').innerHTML = groups.length ? `<thead><tr><th>Against</th><th>Matches won</th><th>Deals won</th></tr></thead><tbody>${
+      groups.map((g) => `<tr><th>${g.n === 4 ? 'Four: ' : ''}${g.label}</th><td>${g.matchesWon} of ${g.matches}</td><td>${pct(g.won, g.deals)} of ${g.deals}</td></tr>`).join('')}</tbody>` : '';
+    const day = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    $('rec-matches').innerHTML = rec.matches.slice(0, 10).map((m) =>
+      `<li><span>${day(m.at)}</span><span>${m.n === 4 ? 'Four: ' : ''}${m.label}</span><b class="${m.won ? 'w' : 'l'}">${m.won ? 'Won' : 'Lost'} ${m.score[0]}–${m.score[1]}</b></li>`).join('');
+    $('rec-recent').hidden = !rec.matches.length;
+    $('rec-clear').textContent = 'Clear record';
+    $('record').showModal();
+  }
+  $('record-btn').addEventListener('click', showRecord);
+  $('rec-close').addEventListener('click', () => $('record').close());
+  $('rec-clear').addEventListener('click', (e) => {
+    if (e.target.textContent === 'Clear record') { e.target.textContent = 'Tap again to clear'; return; }
+    store(RECORD, blank());
+    showRecord();
+  });
+
   // ---- results ----
 
   async function endDeal(me) {
@@ -1023,6 +1114,7 @@
       match.score[r.winner] += r.value;
       match.dealer = (match.dealer + 1) % match.n;
       match.scored = true;
+      match.change = recordDeal(r.winner === 0, match.score[r.winner] >= G.TARGET[match.n]);
       save();
     }
     waiting = false;
@@ -1071,6 +1163,10 @@
     const word = opts.talk !== 'off' && match.word;
     $('result-word').hidden = !word;
     if (word) $('result-word').innerHTML = [word, word.reply].filter(Boolean).map((w) => `<b>${names()[w.p]}:</b> ${w.text}`).join('<br>');
+    // How this deal moved your rating.
+    const change = match.change;
+    $('result-rating').hidden = typeof change !== 'number';
+    if (typeof change === 'number') $('result-rating').innerHTML = `Your rating: <b>${record().rating}</b> (${change >= 0 ? '+' : '−'}${Math.abs(change)})`;
     $('next-btn').textContent = done ? 'New match' : 'Next deal';
     $('first').close();
     if (!$('result').open) $('result').show(); // not modal: the table stays in view
