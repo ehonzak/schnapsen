@@ -126,8 +126,8 @@
   const onLead = (s, p) => s.phase === 'play' && s.turn === p && !s.trick.length;
   // Swapping and closing need more than the last two cards in the draw pile.
   const canExchange = (s, p) =>
-    s.n === 2 && onLead(s, p) && !s.closed && s.talon.length > 2 && s.hands[p].includes(s.trump * 5 + J);
-  const canClose = (s, p) => s.n === 2 && onLead(s, p) && !s.closed && s.talon.length > 2;
+    s.n === 2 && onLead(s, p) && !s.closed && s.talon.length >= 2 && s.hands[p].includes(s.trump * 5 + J);
+  const canClose = (s, p) => s.n === 2 && onLead(s, p) && !s.closed && s.talon.length >= 2;
 
   // When you count for yourself you may declare 66 while on lead, once your side has a trick.
   const canDeclare = (s, p) => !!s.manual && p === 0 && s.contract.type === 'normal' && onLead(s, p)
