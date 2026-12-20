@@ -1,6 +1,6 @@
 // Offline copy. While the server is reachable you always get the newest files, so edits show
 // up on a normal reload; the cache is only used when it is not.
-const CACHE = 'schnapsen-13';
+const CACHE = 'schnapsen-14';
 const FILES = ['./', 'index.html', 'styles.css', 'engine.js', 'ai.js', 'cards.js', 'talk.js', 'learn.js', 'ui.js', 'manifest.json',
   'icons/icon-192.png', 'icons/icon-512.png',
   ...['back', ...Array(20).keys()].flatMap((n) => [`cards/${n}.webp`, `cards/s${n}.webp`, `cards/t${n}.webp`])];

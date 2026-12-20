@@ -1225,7 +1225,22 @@
   // Leaving the menu after a finished deal brings its result back.
   $('menu').addEventListener('close', () => { if (s && s.phase === 'over' && match.scored && match.s === s) showResult(); });
   $('menu').addEventListener('cancel', (e) => { if (!s) e.preventDefault(); });
-  $('rules-btn').addEventListener('click', () => $('rules').showModal());
+  // The rules come as a quick summary and as the full story with background and variants.
+  function rulesTab(full) {
+    $('tab-quick').setAttribute('aria-pressed', String(!full));
+    $('tab-full').setAttribute('aria-pressed', String(full));
+    $('rules-quick').hidden = full;
+    $('rules-full').hidden = !full;
+    (full ? $('rules-full') : $('rules-quick')).scrollTop = 0;
+  }
+  function showRules(full) {
+    rulesTab(full);
+    $('rules').showModal();
+  }
+  $('rules-btn').addEventListener('click', () => showRules(false));
+  $('tab-quick').addEventListener('click', () => rulesTab(false));
+  $('tab-full').addEventListener('click', () => rulesTab(true));
+  $('learn-story').addEventListener('click', () => showRules(true));
   $('rules-close').addEventListener('click', () => $('rules').close());
   $('result').addEventListener('cancel', (e) => e.preventDefault());
   $('result-menu').addEventListener('click', () => { $('result').close(); showMenu(); });

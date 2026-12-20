@@ -90,6 +90,8 @@
 
   <dialog id="learn" aria-labelledby="learn-title">
     <h2 id="learn-title">Learn to play</h2>
+    <p><b>Schnapsen in a nutshell:</b> twenty cards, and the first side to collect 66 of their 120 points wins the deal. While there is a pile to draw from, anything goes; once it is gone, you must follow suit. A king and queen together are worth a bonus, and closing the pile is the big gamble.</p>
+    <button type="button" id="learn-story">Background and full rules</button>
     <p>Short lessons on the real table. A match you have started is kept.</p>
     <div class="scroll" id="lessons"></div>
     <button type="button" id="learn-close">Back to menu</button>
@@ -143,8 +145,12 @@
   </dialog>
 
   <dialog id="rules" aria-labelledby="rules-title">
-    <h2 id="rules-title">Rules used here</h2>
-    <div class="scroll">
+    <h2 id="rules-title">Rules</h2>
+    <div class="tabs" role="group" aria-label="Which rules">
+      <button type="button" id="tab-quick" aria-pressed="true">Quick rules</button>
+      <button type="button" id="tab-full" aria-pressed="false">The full story</button>
+    </div>
+    <div class="scroll" id="rules-quick">
       <p><b>Your hand:</b> tap a card, or drag it to the middle, to play it. Drag it sideways to rearrange your hand.</p>
       <h3>Both games</h3>
       <p>Twenty cards: ace 11, ten 10, king 4, queen 3, jack 2. The ten beats the king. The side that reaches <b>66 points</b> first wins the deal. The game counts for you and stops as soon as a side has 66.</p>
@@ -168,6 +174,75 @@
         <dt>Bauernschnapser, 12</dt><dd>Take all five tricks yourself with trumps. Only for the side that named trumps.</dd>
       </dl>
       <p>If an announcement fails, the other side scores its value. Opponents may say <b>Kontra</b> to double the deal, and the announcing side may answer <b>Rekontra</b> to double again. First team to 24 wins the match.</p>
+    </div>
+    <div class="scroll" id="rules-full" hidden>
+      <h3>What kind of game is it?</h3>
+      <p>Schnapsen is one of Austria's most popular card games: a quick duel for two, played in cafés, inns and kitchens across Austria and its neighbours (in Hungary it is <i>Snapszer</i>). It belongs to the same family as the German <i>Sixty-Six</i>, the "marriage" games, where a king and queen of one suit together score a bonus.</p>
+      <p><b>Bauernschnapsen</b>, "farmers' Schnapsen", is the four-player version: two teams of partners, all cards dealt at once, and a short auction where a player can promise something bold for a bigger score.</p>
+      <p>A deal takes a few minutes. Deals are scored in game points, and the side that loses a match is said to get a <i>Bummerl</i>.</p>
+
+      <h3>The idea in a minute</h3>
+      <ul>
+        <li><b>Twenty cards, 120 points.</b> Whoever first collects 66 card points, just over half, wins the deal. Marriages add 20 or 40 on top.</li>
+        <li><b>Two halves.</b> While there is a pile to draw from, anything goes: you need not follow suit, and both players refill their hands after each trick. Once the pile is gone or closed, the rules turn strict, and you must follow suit, beat the card if you can, or trump.</li>
+        <li><b>The first half is about patience.</b> Pick up points cheaply, give away small cards, keep your trumps and aces for later, and watch what is played.</li>
+        <li><b>The second half is about memory.</b> With only 20 cards, a careful player knows by the end exactly which cards the other side still holds.</li>
+        <li><b>Winning big counts.</b> A deal is worth more if the losers stay under 33 points, and most if they take no trick at all.</li>
+        <li><b>Closing is the big decision.</b> If your hand is strong now, you can stop all drawing, so the other side cannot improve. But you then have to reach 66.</li>
+      </ul>
+
+      <h3>A few tips</h3>
+      <ul>
+        <li>A ten is worth nearly as much as an ace but loses to it. Do not lead a ten while its ace is still out, unless you want to lose it.</li>
+        <li>Take a big card with a small trump; that is what small trumps are for.</li>
+        <li>Keep a king or queen while its partner may still come to you: together they are worth 20, or 40 in trumps.</li>
+        <li>Keep a running total. "I count" mode hides the totals so you can practise.</li>
+        <li>The trump card under the pile goes to whoever draws last. With the last two cards on the pile, think about who will get it.</li>
+      </ul>
+
+      <h3>Schnapsen: the full rules here</h3>
+      <p><b>Cards:</b> ace 11, ten 10, king 4, queen 3, jack 2, in four suits. In German suits the queen is the Ober and the jack the Unter.</p>
+      <p><b>Deal:</b> three cards each, one turned face up to set trumps, then two more each. The other ten form the pile, laid across the trump card so it stays visible. The non-dealer leads first, and the deal alternates.</p>
+      <p><b>Tricks:</b> the highest card of the suit led wins, unless a trump is played; then the highest trump wins. The winner draws first, the loser second, and the winner leads next.</p>
+      <p><b>While the pile lasts</b> you may play any card. <b>Once it is used up or closed</b> you must follow suit and beat the card led if you can. If you cannot follow, you must trump. Only with neither may you play anything.</p>
+      <p><b>Marriage:</b> when leading, you may show a king and queen of one suit, say "20" (or "40" in trumps) and lead one of them. The points count once you have won a trick, and you may also play either card without saying anything.</p>
+      <p><b>Swapping the jack:</b> when leading, while there is still a pile, you may take the turned-up trump in exchange for the jack of trumps.</p>
+      <p><b>Closing:</b> when leading, while there is still a pile, you may turn the trump card over and close it. No one draws any more and the strict rules apply. You are promising to reach 66.</p>
+      <p><b>Going out:</b> as soon as you believe you have 66, after winning a trick or announcing a marriage, you say so and the deal ends. The game does this for you unless you chose "I count".</p>
+      <p><b>Scoring a deal:</b> 1 game point, 2 if the losers have under 33 card points, 3 if they took no trick. If you closed, it is what the other side had at the moment you closed that counts. A failed close, a wrong claim of 66, or the other side reaching 66 first after you closed gives them 2, or 3 if they had no trick yet. If nobody goes out and nobody closed, the last trick wins 1 game point.</p>
+      <p><b>Match:</b> first to 7 game points. Many players count down from 7 to 0 instead; it is the same thing.</p>
+
+      <h3>Bauernschnapsen: the full rules here</h3>
+      <p><b>Seating:</b> partners sit opposite each other. Play goes round clockwise. The player after the dealer is <i>forehand</i>.</p>
+      <p><b>Deal and trumps:</b> three cards each, then two. Forehand names trumps from their first three cards, or has one of their other two cards turned up to set them. There is no pile: all 20 cards are dealt.</p>
+      <p><b>Announcements:</b> forehand's side plays a normal game unless someone, in turn, announces something higher:</p>
+      <dl>
+        <dt>Normal game, 1 to 3</dt><dd>Reach 66, scored as in Schnapsen.</dd>
+        <dt>Bettler, 5</dt><dd>Take no trick at all. No trumps; your partner sits out.</dd>
+        <dt>Schnapser, 6</dt><dd>Take the first three tricks yourself, with 66 points in them. Forehand's side only.</dd>
+        <dt>Gang, 9</dt><dd>Take all five tricks yourself, with no trumps.</dd>
+        <dt>Bauernschnapser, 12</dt><dd>Take all five tricks yourself, with trumps. Forehand's side only.</dd>
+      </dl>
+      <p><b>Doubling:</b> an opponent of the announcer may say <i>Kontra</i> to double the value, and the announcing side may answer <i>Rekontra</i> to double it again.</p>
+      <p><b>Play:</b> always strict. Follow suit and beat the highest card so far, even your partner's. If you cannot follow, trump, and if a trump is already in the trick, beat it if you can.</p>
+      <p><b>Scoring:</b> a side that fails its announcement gives the other side its value. The first team to 24 game points wins the match.</p>
+
+      <h3>How this game differs from the sources</h3>
+      <ul>
+        <li>You may look at your own side's tricks at any time, as the Austrian tournament rules allow, and at the first trick the other side won.</li>
+        <li>Bettler is worth 5 and the announcer's partner sits out. Pagat gives 4 with the partner out, or 5 in circles where the partner plays on.</li>
+        <li>In Bauernschnapsen a marriage counts once your side has a trick, as in Schnapsen. A wrong claim of 66 gives the other side 2 or 3, also as in Schnapsen; Pagat gives them what the claim would have been worth.</li>
+      </ul>
+
+      <h3>Variants you may meet</h3>
+      <ul>
+        <li><b>Sharp Schnapsen</b> (<i>scharfes Schnapsen</i>): no looking at won tricks; no closing and no swapping the jack with only two cards left; for a marriage you must lead the king; and no marriage or swap before you have won a trick.</li>
+        <li>Looking only at the last trick you won, or not at all.</li>
+        <li>In some tournaments a successful close is scored on the other side's points at the end, not at the moment of closing.</li>
+        <li>More announcements in Bauernschnapsen: Zehner-Gang (ten above king), Kontra-Schnapser and Kontra-Bauernschnapser for forehand's opponents, Farben-Gang (all five of a suit) and Herren-Schnapser (all five trumps), and a third doubling, <i>Subkontra</i>.</li>
+        <li><i>Schneider</i>: in Bauernschnapsen, beating a team that has no game points at all counts as two Bummerl.</li>
+      </ul>
+      <p class="rec-note">Written for this game from the rules at pagat.com and the Austrian tournament rules published by TU Wien.</p>
     </div>
     <button type="button" class="main" id="rules-close">Close</button>
   </dialog>
