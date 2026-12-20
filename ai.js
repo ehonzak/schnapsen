@@ -91,6 +91,20 @@
         : cards.reduce((a, b) => (rank(b) < rank(a) ? b : a));
     }
 
+    // Announced a Schnapser, Gang and the like: every trick has to be won, so lead strength.
+    // (A boss king with its queen in hand still announces the marriage as it is led.)
+    if (!s.trick.length && type !== 'normal' && p === s.contract.by) {
+      const gone = new Set(hand);
+      s.taken.forEach((t) => t.cards.forEach((c) => gone.add(c)));
+      const top = (c) => [0, 1, 2, 3, 4].every((r) => G.power(suit(c) * 5 + r, z) <= G.power(c, z) || gone.has(suit(c) * 5 + r));
+      const strongest = (list) => list.reduce((a, b) => (G.power(b, z) * 20 + points(b) > G.power(a, z) * 20 + points(a) ? b : a));
+      const boss = cards.filter(top);
+      const trumps = cards.filter((c) => suit(c) === s.trump);
+      if (boss.some((c) => suit(c) === s.trump)) return strongest(boss.filter((c) => suit(c) === s.trump));
+      if (boss.length) return strongest(boss);
+      return strongest(trumps.length ? trumps : cards);
+    }
+
     if (!s.trick.length) {
       const marriages = cards.filter((c) => rank(c) === G.Q && G.marriageMate(s, p, c) !== null);
       if (marriages.length) return marriages.find((c) => suit(c) === s.trump) ?? marriages[0];
@@ -178,7 +192,7 @@
 
   const LEVELS = {
     easy: { slips: 0.3, samples: 0, time: 0, depth: 0 },
-    medium: { slips: 0.1, samples: 4, time: 60, depth: 2 },
+    medium: { slips: 0.1, samples: 4, time: 60, depth: 2, careful: true },
     hard: { slips: 0, samples: 400, time: 420, depth: 5 },
   };
   const now = () => performance.now();
@@ -198,7 +212,8 @@
     const options = cards.map((c) => ({ c, close: false, sum: 0 }));
     if (G.canClose(s, me)) cards.forEach((c) => options.push({ c, close: true, sum: 0 }));
     if (options.length === 1) return { t: 'play', c: options[0].c };
-    const depth = s.n === 2 ? level.depth : Math.min(level.depth, 4);
+    // Announcements end within a few tricks, so they are worth looking all the way through.
+    const depth = s.n === 2 ? level.depth : s.contract.type !== 'normal' ? 5 : Math.min(level.depth, 4);
     const end = now() + level.time;
     let count = 0;
     while (count < level.samples && (count < 4 || now() < end)) {
@@ -252,12 +267,31 @@
     return made / samples;
   }
 
+  // The play-throughs see every card, which flatters a Schnapser: one wrong lead and it fails.
+  // Measured on Medium's own play, it makes about three in four only with trumps plus aces
+  // (the trump ten counting half) of 5.5 or more, and leading the first trick. An As-Bettler
+  // with a second ace, or with a ten beside its ace, fails more often than not.
+  function strongEnough(s, type) {
+    if (type === 'asBettler') {
+      const hand = s.hands[s.turn];
+      const aces = hand.filter((c) => rank(c) === G.ACE);
+      return aces.length === 1 && !hand.includes(suit(aces[0]) * 5 + G.TEN);
+    }
+    if (!G.CONTRACTS[type].three) return true;
+    const hand = s.hands[s.turn];
+    const score = hand.filter((c) => suit(c) === s.chosen).length + hand.filter((c) => rank(c) === G.ACE).length
+      + (hand.includes(s.chosen * 5 + G.TEN) ? 0.5 : 0);
+    const leads = G.firstLead({ ...s, contract: { type, by: s.turn } }) === s.turn;
+    return score >= (leads ? 5.5 : 6.5);
+  }
+
   function chooseBid(s, level) {
     if (!level.samples) return { t: 'pass' };
     const samples = level.time > 200 ? 40 : 14;
     let pick = { t: 'pass' };
     let bestGain = 2;
     for (const type of G.bidsFor(s, s.turn)) {
+      if (level.careful && !strongEnough(s, type)) continue;
       const p = chance(s, type, samples);
       const gain = (2 * p - 1) * G.CONTRACTS[type].value;
       if (p >= 0.72 && gain > bestGain) {
@@ -297,5 +331,6 @@
     },
     margin: () => margin,
     quickCard,
+    chance: (s, type, samples) => chance(s, type, samples), // for testing the bidding
   };
 })();
