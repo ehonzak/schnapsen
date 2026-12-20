@@ -13,10 +13,13 @@
   function plausible(type, hand, trump) {
     const aces = hand.filter((c) => rank(c) === G.ACE).length;
     const trumps = hand.filter((c) => suit(c) === trump).length;
+    const tens = hand.filter((c) => rank(c) === G.TEN).length;
     if (type === 'gang') return aces >= 2;
-    if (type === 'bauern') return trumps >= 3;
-    if (type === 'schnapser') return trumps + aces >= 3;
+    if (type === 'zehner') return tens >= 2;
+    if (type === 'bauern' || type === 'kontraBauern') return trumps >= 3;
+    if (type === 'schnapser' || type === 'kontraSchnapser') return trumps + aces >= 3;
     if (type === 'bettler') return hand.filter((c) => rank(c) <= G.K).length >= 4;
+    if (type === 'asBettler') return aces >= 1 && hand.filter((c) => rank(c) <= G.K).length >= 3;
     return true;
   }
 
@@ -78,8 +81,9 @@
     const type = s.contract.type;
     const paired = (c) => (rank(c) === G.K || rank(c) === G.Q)
       && hand.includes(suit(c) * 5 + (rank(c) === G.K ? G.Q : G.K));
+    const z = G.tenHigh(s); // Zehner-Gang: the ten is top, the ace bottom
 
-    if (type === 'bettler') {
+    if (G.CONTRACTS[type].beggar) {
       if (!s.trick.length) return cards.reduce((a, b) => (rank(b) < rank(a) ? b : a));
       const top = G.best(s.trick, s.trump).c;
       const losing = cards.filter((c) => !G.beats(c, top, s.trump));
@@ -95,7 +99,7 @@
         const gone = new Set(hand);
         s.taken.forEach((t) => t.cards.forEach((c) => gone.add(c)));
         const boss = cards.filter((c) => {
-          for (let r = rank(c) + 1; r < 5; r++) if (!gone.has(suit(c) * 5 + r)) return false;
+          for (let r = 0; r < 5; r++) if (G.power(suit(c) * 5 + r, z) > G.power(c, z) && !gone.has(suit(c) * 5 + r)) return false;
           return true;
         });
         const trumps = boss.filter((c) => suit(c) === s.trump);
@@ -106,9 +110,9 @@
       return low(plain.length ? plain : cards, s.trump);
     }
 
-    const top = G.best(s.trick, s.trump);
+    const top = G.best(s.trick, s.trump, z);
     const pot = s.trick.reduce((a, t) => a + points(t.c), 0);
-    const winners = cards.filter((c) => G.beats(c, top.c, s.trump));
+    const winners = cards.filter((c) => G.beats(c, top.c, s.trump, z));
     if (s.n === 4 && team(top.p) === team(p) && type === 'normal') {
       // Partner is winning: feed points if nobody can still beat them, else stay cheap.
       const lastSeat = s.trick.length === 3;
@@ -232,6 +236,7 @@
   function chance(s, type, samples) {
     const me = s.turn;
     const hand = s.hands[me];
+    if (G.CONTRACTS[type].shown) return 1; // only offered when the cards are already held
     if (!plausible(type, hand, s.chosen)) return 0;
     let made = 0;
     for (let i = 0; i < samples; i++) {
@@ -239,7 +244,7 @@
       g.contract = { type, by: me };
       if (!G.CONTRACTS[type].trump) g.trump = G.NO_TRUMP;
       g.phase = 'play';
-      g.leader = g.turn = G.CONTRACTS[type].trump ? g.forehand : me;
+      g.leader = g.turn = G.firstLead(g);
       nodes = 3000;
       const v = solve(g, -99, 99);
       if ((v > 0) === (team(me) === 0)) made++;
@@ -272,7 +277,7 @@
     for (let i = 0; i < samples; i++) {
       const g = guess(s, me);
       g.phase = 'play';
-      g.leader = g.turn = G.CONTRACTS[g.contract.type].trump ? g.forehand : g.contract.by;
+      g.leader = g.turn = G.firstLead(g);
       // Announcements are judged on best play; they usually end after a trick or two.
       nodes = 3000;
       const v = g.contract.type === 'normal' ? playOut(g, 4) : solve(g, -99, 99);

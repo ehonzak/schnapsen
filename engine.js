@@ -15,14 +15,29 @@
   const team = (p) => p % 2;
 
   const TARGET = { 2: 7, 4: 24 };
-  // Bauernschnapsen announcements, lowest to highest.
+  // Bauernschnapsen announcements, lowest to highest, after pagat.com. Those with a rule
+  // are house rules, only on when s.rules turns them on.
+  //   who: forehandTeam, otherTeam (forehand's opponents), notForehand, forehand
+  //   beggar: lose every trick, partner sits out. three: first three tricks with 66.
+  //   tenHigh: the ten ranks top and the ace bottom. shown: held, not played; needs: what.
   const CONTRACTS = {
     normal: { order: 0, value: 0, trump: true },
-    bettler: { order: 1, value: 5, trump: false },
-    schnapser: { order: 2, value: 6, trump: true, forehandTeam: true },
-    gang: { order: 3, value: 9, trump: false },
-    bauern: { order: 4, value: 12, trump: true, forehandTeam: true },
+    bettler: { order: 1, value: 5, beggar: true },
+    asBettler: { order: 2, value: 5, beggar: true, needs: 'ace', rule: 'asBettler' },
+    schnapser: { order: 3, value: 6, trump: true, who: 'forehandTeam', three: true },
+    gang: { order: 4, value: 9 },
+    zehner: { order: 5, value: 10, tenHigh: true, rule: 'zehner' },
+    kontraSchnapser: { order: 6, value: 12, trump: true, who: 'otherTeam', three: true, rule: 'kontraSchnapser' },
+    bauern: { order: 7, value: 12, trump: true, who: 'forehandTeam' },
+    farben: { order: 8, value: 18, who: 'notForehand', needs: 'suit', shown: true, rule: 'farben' },
+    kontraBauern: { order: 9, value: 24, trump: true, who: 'otherTeam', rule: 'kontraBauern' },
+    herren: { order: 10, value: 24, trump: true, who: 'forehand', needs: 'trumps', shown: true, rule: 'herren' },
   };
+  const on = (s, rule) => !!(s.rules && s.rules[rule]);
+  // In a Zehner-Gang the order within a suit is ten, king, queen, jack, ace.
+  const TEN_HIGH = [1, 2, 3, 4, 0];
+  const tenHigh = (s) => !!CONTRACTS[s.contract.type].tenHigh;
+  const power = (c, z) => (z ? TEN_HIGH[rank(c)] : rank(c));
 
   function shuffled(rng) {
     const d = Array.from({ length: 20 }, (_, i) => i);
@@ -82,19 +97,20 @@
   }
 
   const strict = (s) => s.n === 4 || s.closed || !s.talon.length;
-  const sitsOut = (s, p) => s.n === 4 && s.contract.type === 'bettler' && p === (s.contract.by + 2) % 4;
-  const trickSize = (s) => (s.n === 2 ? 2 : s.contract.type === 'bettler' ? 3 : 4);
+  const sitsOut = (s, p) => s.n === 4 && !!CONTRACTS[s.contract.type].beggar && p === (s.contract.by + 2) % 4;
+  const trickSize = (s) => (s.n === 2 ? 2 : CONTRACTS[s.contract.type].beggar ? 3 : 4);
   function nextPlayer(s, p) {
     let q = (p + 1) % s.n;
     if (sitsOut(s, q)) q = (q + 1) % s.n;
     return q;
   }
 
-  const beats = (a, b, trump) =>
-    suit(a) === suit(b) ? rank(a) > rank(b) : suit(a) === trump;
-  function best(trick, trump) {
+  // z: a Zehner-Gang is being played (see tenHigh).
+  const beats = (a, b, trump, z) =>
+    suit(a) === suit(b) ? power(a, z) > power(b, z) : suit(a) === trump;
+  function best(trick, trump, z) {
     let w = trick[0];
-    for (const t of trick) if (t !== w && beats(t.c, w.c, trump)) w = t;
+    for (const t of trick) if (t !== w && beats(t.c, w.c, trump, z)) w = t;
     return w;
   }
 
@@ -102,15 +118,16 @@
     const hand = s.hands[p];
     if (!s.trick.length || !strict(s)) return hand.slice();
     const led = suit(s.trick[0].c);
-    const top = best(s.trick, s.trump).c;
+    const z = tenHigh(s);
+    const top = best(s.trick, s.trump, z).c;
     const follow = hand.filter((c) => suit(c) === led);
     if (follow.length) {
-      const over = suit(top) === led ? follow.filter((c) => rank(c) > rank(top)) : [];
+      const over = suit(top) === led ? follow.filter((c) => power(c, z) > power(top, z)) : [];
       return over.length ? over : follow;
     }
     const trumps = hand.filter((c) => suit(c) === s.trump);
     if (!trumps.length) return hand.slice();
-    const over = suit(top) === s.trump ? trumps.filter((c) => rank(c) > rank(top)) : [];
+    const over = suit(top) === s.trump ? trumps.filter((c) => power(c, z) > power(top, z)) : [];
     return over.length ? over : trumps;
   }
 
@@ -118,7 +135,7 @@
   function marriageMate(s, p, c) {
     if (s.trick.length || (rank(c) !== K && rank(c) !== Q)) return null;
     const type = s.contract.type;
-    if (type !== 'normal' && !(type === 'schnapser' && p === s.contract.by)) return null;
+    if (type !== 'normal' && !(CONTRACTS[type].three && p === s.contract.by)) return null;
     const mate = suit(c) * 5 + (rank(c) === K ? Q : K);
     return s.hands[p].includes(mate) ? mate : null;
   }
@@ -135,8 +152,17 @@
 
   function bidsFor(s, p) {
     const now = CONTRACTS[s.contract.type].order;
-    return Object.keys(CONTRACTS).filter((k) =>
-      CONTRACTS[k].order > now && (!CONTRACTS[k].forehandTeam || team(p) === team(s.forehand)));
+    const hand = s.hands[p];
+    const may = { forehandTeam: team(p) === team(s.forehand), otherTeam: team(p) !== team(s.forehand), notForehand: p !== s.forehand, forehand: p === s.forehand };
+    const has = {
+      ace: hand.some((c) => rank(c) === ACE),
+      suit: [0, 1, 2, 3].some((x) => hand.filter((c) => suit(c) === x).length === 5),
+      trumps: hand.filter((c) => suit(c) === s.trump).length === 5,
+    };
+    return Object.keys(CONTRACTS).filter((k) => {
+      const c = CONTRACTS[k];
+      return c.order > now && (!c.rule || on(s, c.rule)) && (!c.who || may[c.who]) && (!c.needs || has[c.needs]);
+    });
   }
 
   function legalMoves(s) {
@@ -189,12 +215,13 @@
         nextBidder(s);
         break;
       case 'kontra':
+        // Kontra (the opponents), Rekontra (the announcing side), and as a house rule Subkontra.
         s.mult *= 2;
-        said.push({ p, say: s.mult === 2 ? 'kontra' : 'rekontra' });
-        if (s.mult === 4) startPlay(s);
+        said.push({ p, say: { 2: 'kontra', 4: 'rekontra', 8: 'subkontra' }[s.mult] });
+        if (s.mult === (on(s, 'subkontra') ? 8 : 4)) startPlay(s);
         else {
           s.asked = [];
-          s.turn = s.contract.by;
+          s.turn = s.mult === 2 ? s.contract.by : (s.contract.by + 1) % 4;
         }
         break;
       case 'pass':
@@ -242,7 +269,6 @@
   }
 
   function nextBidder(s) {
-    if (s.contract.type === 'bauern') return endBidding(s);
     for (let i = 1; i <= 4; i++) {
       const q = (s.turn + i) % 4;
       if (q === s.contract.by && s.contract.type !== 'normal') return endBidding(s);
@@ -255,12 +281,16 @@
   }
   function endBidding(s) {
     if (!CONTRACTS[s.contract.type].trump) s.trump = NO_TRUMP;
+    // A Farben-Gang or Herren-Schnapser is shown, not played: it has already been made.
+    if (CONTRACTS[s.contract.type].shown) return finish(s, team(s.contract.by), 'contract');
     s.phase = 'kontra';
     s.turn = (s.contract.by + 1) % 4;
   }
+  // Who leads the first trick: forehand, unless the other side announced, or there are no trumps.
+  const firstLead = (s) => (CONTRACTS[s.contract.type].trump && team(s.contract.by) === team(s.forehand) ? s.forehand : s.contract.by);
   function startPlay(s) {
     s.phase = 'play';
-    s.leader = CONTRACTS[s.contract.type].trump ? s.forehand : s.contract.by;
+    s.leader = firstLead(s);
     s.turn = s.leader;
   }
 
@@ -297,11 +327,13 @@
   // Under strict rules, every card played also shows what that player does not hold.
   function learn(s, p, c) {
     const led = suit(s.trick[0].c);
-    const top = best(s.trick, s.trump).c;
+    const z = tenHigh(s);
+    const top = best(s.trick, s.trump, z).c;
     const cap = s.cap[p];
     const limit = (x, r) => { cap[x] = Math.min(cap[x], r); };
     if (suit(c) === led) {
-      if (suit(top) === led && rank(c) < rank(top)) limit(led, rank(top));
+      // (In a Zehner-Gang the order is different, so only missing suits are noted.)
+      if (!z && suit(top) === led && rank(c) < rank(top)) limit(led, rank(top));
     } else {
       limit(led, -1);
       if (s.trump !== NO_TRUMP) {
@@ -312,7 +344,7 @@
   }
 
   function settle(s) {
-    const w = best(s.trick, s.trump).p;
+    const w = best(s.trick, s.trump, tenHigh(s)).p;
     const t = team(w);
     s.points[t] += s.trick.reduce((a, x) => a + points(x.c), 0) + s.pending[t];
     s.pending[t] = 0;
@@ -343,12 +375,12 @@
     const { type, by } = s.contract;
     const done = s.taken.length;
     const mine = team(by);
-    if (type === 'bettler') {
+    if (CONTRACTS[type].beggar) {
       if (w === by) return finish(s, 1 - mine, 'contract');
       return done === 5 ? finish(s, mine, 'contract') : undefined;
     }
     if (w !== by) return finish(s, 1 - mine, 'contract');
-    if (type === 'schnapser') {
+    if (CONTRACTS[type].three) {
       if (s.points[mine] >= 66) return finish(s, mine, 'contract');
       return done === 3 ? finish(s, 1 - mine, 'contract') : undefined;
     }
@@ -373,6 +405,9 @@
     } else if (s.closed) {
       value = winner === s.closer ? s.closeValue : s.closeBlank ? 3 : 2;
       reason = winner === s.closer || why === 'false' ? why : 'closed';
+    } else if (why === 'false' && s.n === 4 && on(s, 'claimAsIf')) {
+      // House rule (pagat.com): the others score what the claim would have been worth.
+      value = !(s.tricks[1] + s.tricks[3]) ? 3 : s.points[1] < 33 ? 2 : 1;
     } else if (why === 'false') value = s.tricks[1] + (s.n === 4 ? s.tricks[3] : 0) ? 2 : 3;
     else if (why === 'last') value = 1;
     else value = !loserTricks ? 3 : s.points[loser] < 33 ? 2 : 1;
@@ -382,7 +417,7 @@
 
   window.Schnapsen = {
     SUITS, CONTRACTS, TARGET, NO_TRUMP, J, Q, K, TEN, ACE,
-    suit, rank, points, team, deal, clone, strict, sitsOut, best, beats, legalCards, legalMoves,
+    suit, rank, points, team, deal, clone, strict, sitsOut, best, beats, legalCards, legalMoves, tenHigh, power, firstLead,
     marriageMate, canExchange, canClose, canDeclare, bidsFor, apply,
   };
 })();

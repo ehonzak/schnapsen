@@ -14,7 +14,9 @@
   const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const store = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* play on unsaved */ } };
 
-  const opts = Object.assign({ mode: '2', level: 'medium', partner: 'medium', deck: 'schnaps', speed: 'normal', sound: 'on', hold: 'pause', count: 'game', talk: 'lively' }, load(OPTIONS));
+  const opts = Object.assign({ mode: '2', level: 'medium', partner: 'medium', deck: 'schnaps', speed: 'normal', sound: 'on', hold: 'pause', count: 'game', talk: 'lively', rules: {} }, load(OPTIONS));
+  // Extra rules, each switched on in the menu. Only Schneider applies to both games.
+  const EXTRAS = ['schneider', 'zehner', 'farben', 'herren', 'kontraSchnapser', 'kontraBauern', 'asBettler', 'subkontra', 'claimAsIf'];
   // Clear what a removed feature (online AI opponents) may have saved here, API keys included.
   ['schnapsen.keys.v1', 'schnapsen.test.v1'].forEach((k) => { try { localStorage.removeItem(k); } catch { /* storage is off */ } });
   // Each computer player has their own difficulty. Older saves had one for both opponents and one for the partner.
@@ -35,7 +37,10 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms * pace()));
   const names = () => (match.n === 2 ? ['You', 'Poldi'] : ['You', 'Poldi', 'Resi', 'Ferdl']);
   const sides = () => (match.n === 2 ? ['You', 'Poldi'] : ['You & Resi', 'Poldi & Ferdl']);
-  const LABEL = { normal: 'Normal game', bettler: 'Bettler', schnapser: 'Schnapser', gang: 'Gang', bauern: 'Bauernschnapser' };
+  const LABEL = {
+    normal: 'Normal game', bettler: 'Bettler', asBettler: 'As-Bettler', schnapser: 'Schnapser', gang: 'Gang', zehner: 'Zehner-Gang',
+    kontraSchnapser: 'Kontra-Schnapser', bauern: 'Bauernschnapser', farben: 'Farben-Gang', kontraBauern: 'Kontra-Bauernschnapser', herren: 'Herren-Schnapser',
+  };
   // Cards are called what the chosen deck calls them.
   const german = () => opts.deck === 'doppel';
   const suitName = (i) => (german() ? ['Hearts', 'Leaves', 'Bells', 'Acorns'] : ['Hearts', 'Spades', 'Diamonds', 'Clubs'])[i];
@@ -440,7 +445,7 @@
   }
   // The cards of a trick in the order they were played, with the winner marked.
   function trickCards(t) {
-    const top = t.w === null ? null : G.best(t.cards.map((c) => ({ c })), s.trump).c;
+    const top = t.w === null ? null : G.best(t.cards.map((c) => ({ c })), s.trump, G.tenHigh(s)).c;
     return t.cards.map((c, i) => `<figure${c === top ? ' class="top"' : ''}><div role="img" aria-label="${rankName(G.rank(c))} of ${suitName(G.suit(c))}${c === top ? ', won' : ''}">${Art.face(c, opts.deck)}</div><figcaption>${t.players ? names()[t.players[i]] : ''}</figcaption></figure>`).join('');
   }
   // With "I count": may you declare 66 now?
@@ -493,8 +498,11 @@
   function bubble(p, text) {
     const m = measure();
     let [x, y] = seat(p, m);
-    if (p === 0) y = m.over + 8;
-    else if (match.n === 2) y += 34;
+    if (p === 0) {
+      y = m.over + 8;
+      // Above your buttons when there are some, e.g. a long row of announcements.
+      if ($('buttons').children.length) y = Math.min(y, $('actions').getBoundingClientRect().top - 40);
+    } else if (match.n === 2) y += 34;
     else if (p === 2) y = m.top + m.ch * m.far * 0.5; // over the hand, clear of the side players' remarks
     else { y += m.cw * 0.95; x += (p === 1 ? 1 : -1) * Math.min(70, m.W * 0.12); }
     if (speaker === p) hush(); // an announcement replaces this player's own remark
@@ -553,7 +561,9 @@
   const SAY = {
     trump: (e) => `${suitName(e.suit)} are trumps`, pass: () => 'Pass', normal: () => 'Normal game',
     bettler: () => 'Bettler!', schnapser: () => 'Schnapser!', gang: () => 'Gang!', bauern: () => 'Bauernschnapser!',
-    kontra: () => 'Kontra!', rekontra: () => 'Rekontra!', exchange: () => `Swaps the trump ${rankName(0)}`, close: () => 'Closed!',
+    asBettler: () => 'As-Bettler!', zehner: () => 'Zehner-Gang!', kontraSchnapser: () => 'Kontra-Schnapser!',
+    farben: () => 'Farben-Gang! (shows five of a suit)', kontraBauern: () => 'Kontra-Bauernschnapser!', herren: () => 'Herren-Schnapser! (shows all five trumps)',
+    kontra: () => 'Kontra!', rekontra: () => 'Rekontra!', subkontra: () => 'Subkontra!', exchange: () => `Swaps the trump ${rankName(0)}`, close: () => 'Closed!',
     marriage: (e) => (e.worth === 40 ? 'Forty!' : 'Twenty!'),
   };
 
@@ -571,6 +581,7 @@
     reveal.clear();
     s = G.deal(match.n, match.dealer);
     s.manual = opts.count === 'own';
+    s.rules = { ...opts.rules };
     match.s = s;
     match.scored = false;
     match.order = null;
@@ -688,7 +699,7 @@
 
   // Ring the winning card and say whose it is, and whether a trump did it.
   function showWinner() {
-    const w = G.best(s.trick, s.trump);
+    const w = G.best(s.trick, s.trump, G.tenHigh(s));
     const trumped = G.suit(w.c) === s.trump && G.suit(s.trick[0].c) !== s.trump;
     cards[w.c].classList.add('won');
     ask(`${names()[w.p]} ${w.p ? 'takes' : 'take'} the trick${trumped ? ` with a trump (${suitName(s.trump).toLowerCase()})` : ''}`,
@@ -742,7 +753,7 @@
     save();
     reveal.clear();
     // The winner pulls the trick together before taking it away.
-    const won = G.best(before.trick, before.trump).c;
+    const won = G.best(before.trick, before.trump, G.tenHigh(before)).c;
     const to = last[won];
     const put = {};
     before.trick.forEach(({ c }, i) => { put[c] = { ...to, x: to.x + i * 2, y: to.y + i * 2, rot: to.rot + i * 3 - 4, z: c === won ? 110 : 100 + i }; });
@@ -804,11 +815,12 @@
         ? { label: first ? 'Normal game' : 'Pass', move: m, main: true }
         : { label: LABEL[m.type], small: String(G.CONTRACTS[m.type].value), move: m })));
     } else if (s.phase === 'kontra') {
-      const re = s.mult === 2;
       const what = s.contract.type === 'normal' ? 'a normal game' : LABEL[s.contract.type];
-      ask(re ? 'They said Kontra. Answer?' : `${names()[s.contract.by]} ${s.contract.by ? 'plays' : 'play'} ${what}. Double it?`, [
-        { label: re ? 'Leave it' : 'No', move: { t: 'pass' }, main: true },
-        { label: re ? 'Rekontra' : 'Kontra', small: `×${s.mult * 2}`, move: { t: 'kontra' } }]);
+      const word = { 1: 'Kontra', 2: 'Rekontra', 4: 'Subkontra' }[s.mult];
+      ask(s.mult === 1 ? `${names()[s.contract.by]} ${s.contract.by ? 'plays' : 'play'} ${what}. Double it?`
+        : `They said ${s.mult === 2 ? 'Kontra' : 'Rekontra'}. Answer?`, [
+        { label: s.mult === 1 ? 'No' : 'Leave it', move: { t: 'pass' }, main: true },
+        { label: word, small: `×${s.mult * 2}`, move: { t: 'kontra' } }]);
     } else {
       // Declaring 66 is done from Your tricks, where you can count them first.
       ask(s.trick.length ? 'Your turn' : has('exchange') ? `Your lead. Tap the trump to swap your ${rankName(0)}, or the pile to close it.`
@@ -1057,9 +1069,10 @@
     if (won) g.won++;
     if (done) {
       const mine = match.score[0] > match.score[1];
-      g.matches++;
-      if (mine) g.matchesWon++;
-      rec.matches = [{ at: Date.now(), label: who.label, n: match.n, score: match.score.slice(), won: mine, rating: rec.rating }].concat(rec.matches).slice(0, 30);
+      const count = match.schneider ? 2 : 1;
+      g.matches += count;
+      if (mine) g.matchesWon += count;
+      rec.matches = [{ at: Date.now(), label: who.label, n: match.n, score: match.score.slice(), won: mine, rating: rec.rating, schneider: !!match.schneider }].concat(rec.matches).slice(0, 30);
     }
     store(RECORD, rec);
     return change;
@@ -1102,7 +1115,7 @@
       groups.map((g) => `<tr><th>${g.n === 4 ? 'Four: ' : ''}${g.label}</th><td>${g.matchesWon} of ${g.matches}</td><td>${pct(g.won, g.deals)} of ${g.deals}</td></tr>`).join('')}</tbody>` : '';
     const day = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
     $('rec-matches').innerHTML = rec.matches.slice(0, 10).map((m) =>
-      `<li><span>${day(m.at)}</span><span>${m.n === 4 ? 'Four: ' : ''}${m.label}</span><b class="${m.won ? 'w' : 'l'}">${m.won ? 'Won' : 'Lost'} ${m.score[0]}–${m.score[1]}</b></li>`).join('');
+      `<li><span>${day(m.at)}</span><span>${m.n === 4 ? 'Four: ' : ''}${m.label}</span><b class="${m.won ? 'w' : 'l'}">${m.won ? 'Won' : 'Lost'} ${m.score[0]}–${m.score[1]}${m.schneider ? ' ×2' : ''}</b></li>`).join('');
     $('rec-recent').hidden = !rec.matches.length;
     $('rec-clear').textContent = 'Clear record';
     $('record').showModal();
@@ -1124,7 +1137,10 @@
       match.score[r.winner] += r.value;
       match.dealer = (match.dealer + 1) % match.n;
       match.scored = true;
-      match.change = recordDeal(r.winner === 0, match.score[r.winner] >= G.TARGET[match.n]);
+      const over = match.score[r.winner] >= G.TARGET[match.n];
+      // Schneider: winning a match while the losers are still on nothing counts as two.
+      match.schneider = over && !!(s.rules && s.rules.schneider) && !match.score[1 - r.winner];
+      match.change = recordDeal(r.winner === 0, over);
       save();
     }
     waiting = false;
@@ -1164,7 +1180,8 @@
       false: `You declared 66 with only ${s.points[0]} points.`,
       made: `${by === 'You' ? 'Your' : `${by}'s`} ${what} succeeded.`,
       failed: `${by === 'You' ? 'Your' : `${by}'s`} ${what} failed.`,
-    }[r.reason] + (s.mult > 1 ? ` Doubled ×${s.mult}.` : '');
+    }[r.reason] + (s.mult > 1 ? ` Doubled ×${s.mult}.` : '')
+      + (done && match.schneider ? ` Schneider! ${side[1 - r.winner]} ${many ? 'have' : 'has'} no points, so it counts as two matches.` : '');
     $('result-table').innerHTML = `<thead><tr><th></th><th>${side[0]}</th><th>${side[1]}</th></tr></thead><tbody>
       <tr><th>Card points</th><td>${s.points[0]}</td><td>${s.points[1]}</td></tr>
       <tr class="total"><th>Match, to ${target}</th><td>${match.score[0]}</td><td>${match.score[1]}</td></tr></tbody>`;
@@ -1198,6 +1215,7 @@
       const input = document.querySelector(`input[name="${k}"][value="${v}"]`);
       if (input) input.checked = true;
     }
+    document.querySelectorAll('input[name="rule"]').forEach((el) => { el.checked = !!opts.rules[el.value]; });
     $('resume-btn').hidden = !s || (match.scored && match.score.some((x) => x >= G.TARGET[match.n]));
     $('learn-btn').classList.toggle('gold', !learnt().length);
     refreshMenu();
@@ -1205,12 +1223,16 @@
   }
   function refreshMenu() {
     document.querySelectorAll('.four').forEach((el) => { el.hidden = opts.mode !== '4'; });
+    document.querySelectorAll('.two-only').forEach((el) => { el.hidden = opts.mode === '4'; });
+    const used = EXTRAS.filter((k) => opts.rules[k] && (opts.mode === '4' || k === 'schneider')).length;
+    $('extras-count').textContent = used ? `${used} on` : 'none';
     $('poldi-legend').textContent = opts.mode === '4' ? 'Poldi, opponent' : 'Poldi';
     $('menu-fan').innerHTML = [10, 1, 7, 18, 4].map((c, i) =>
       Art.face(c, opts.deck).replace('<img', `<img style="transform:rotate(${(i - 2) * 17}deg)"`)).join('');
   }
   $('options').addEventListener('change', (e) => {
-    opts[e.target.name] = e.target.value;
+    if (e.target.name === 'rule') opts.rules = { ...opts.rules, [e.target.value]: e.target.checked };
+    else opts[e.target.name] = e.target.value;
     store(OPTIONS, opts);
     if (e.target.name === 'deck') {
       dressCards();
@@ -1241,6 +1263,11 @@
   $('tab-quick').addEventListener('click', () => rulesTab(false));
   $('tab-full').addEventListener('click', () => rulesTab(true));
   $('learn-story').addEventListener('click', () => showRules(true));
+  $('extras-help').addEventListener('click', () => {
+    showRules(true);
+    const box = $('rules-full');
+    box.scrollTop = $('rules-extras').offsetTop - box.offsetTop;
+  });
   $('rules-close').addEventListener('click', () => $('rules').close());
   $('result').addEventListener('cancel', (e) => e.preventDefault());
   $('result-menu').addEventListener('click', () => { $('result').close(); showMenu(); });

@@ -48,6 +48,22 @@
         <label><input type="radio" name="talk" value="some"><span>Now and then</span></label>
         <label><input type="radio" name="talk" value="off"><span>Off</span></label>
       </fieldset>
+      <details class="extras">
+        <summary>Extra rules: <span id="extras-count">none</span></summary>
+        <fieldset class="checks"><legend class="sr">Extra rules</legend>
+        <label><input type="checkbox" name="rule" value="schneider"><span><b>Schneider</b>Winning a match against no points counts twice</span></label>
+        <label class="four"><input type="checkbox" name="rule" value="zehner"><span><b>Zehner-Gang</b>10: all tricks, no trumps, ten high</span></label>
+        <label class="four"><input type="checkbox" name="rule" value="farben"><span><b>Farben-Gang</b>18: hold all five of a suit</span></label>
+        <label class="four"><input type="checkbox" name="rule" value="herren"><span><b>Herren-Schnapser</b>24: forehand holds all five trumps</span></label>
+        <label class="four"><input type="checkbox" name="rule" value="kontraSchnapser"><span><b>Kontra-Schnapser</b>12: the other side takes three tricks</span></label>
+        <label class="four"><input type="checkbox" name="rule" value="kontraBauern"><span><b>Kontra-Bauern&shy;schnapser</b>24: the other side takes all five</span></label>
+        <label class="four"><input type="checkbox" name="rule" value="asBettler"><span><b>As-Bettler</b>5: a Bettler holding an ace</span></label>
+        <label class="four"><input type="checkbox" name="rule" value="subkontra"><span><b>Subkontra</b>A third doubling, to ×8</span></label>
+        <label class="four"><input type="checkbox" name="rule" value="claimAsIf"><span><b>Wrong 66</b>Others score what the claim was worth</span></label>
+          <p class="two-only">More appear when you choose Bauernschnapsen.</p>
+          <button type="button" id="extras-help">How these work</button>
+        </fieldset>
+      </details>
       <div class="pair">
         <fieldset data-key="speed"><legend>Speed</legend>
           <label><input type="radio" name="speed" value="normal"><span>Normal</span></label>
@@ -174,6 +190,8 @@
         <dt>Bauernschnapser, 12</dt><dd>Take all five tricks yourself with trumps. Only for the side that named trumps.</dd>
       </dl>
       <p>If an announcement fails, the other side scores its value. Opponents may say <b>Kontra</b> to double the deal, and the announcing side may answer <b>Rekontra</b> to double again. First team to 24 wins the match.</p>
+      <h3>Extra rules</h3>
+      <p>The menu's <b>Extra rules</b> add Schneider, more announcements (Zehner-Gang, Farben-Gang, Herren-Schnapser, Kontra-Schnapser, Kontra-Bauernschnapser, As-Bettler), Subkontra and a stricter penalty for a wrong 66. Each is explained under <b>The full story</b>.</p>
     </div>
     <div class="scroll" id="rules-full" hidden>
       <h3>What kind of game is it?</h3>
@@ -231,16 +249,28 @@
       <ul>
         <li>You may look at your own side's tricks at any time, as the Austrian tournament rules allow, and at the first trick the other side won.</li>
         <li>Bettler is worth 5 and the announcer's partner sits out. Pagat gives 4 with the partner out, or 5 in circles where the partner plays on.</li>
-        <li>In Bauernschnapsen a marriage counts once your side has a trick, as in Schnapsen. A wrong claim of 66 gives the other side 2 or 3, also as in Schnapsen; Pagat gives them what the claim would have been worth.</li>
+        <li>In Bauernschnapsen a marriage counts once your side has a trick, as in Schnapsen. A wrong claim of 66 gives the other side 2 or 3, also as in Schnapsen, unless you turn on the extra rule <b>Wrong 66</b>: then, as at Pagat, they score what the claim would have been worth.</li>
       </ul>
+
+      <h3 id="rules-extras">Extra rules you can turn on</h3>
+      <p>Under <b>Extra rules</b> in the menu. Schneider works in both games, the rest in Bauernschnapsen. They are off until you turn them on.</p>
+      <dl>
+        <dt>Schneider</dt><dd>Win a match while the other side still has no game points and it counts as two matches won, two Bummerl for them.</dd>
+        <dt>As-Bettler, 5</dt><dd>A Bettler for a hand with at least one ace in it. Ranks just above Bettler.</dd>
+        <dt>Zehner-Gang, 10</dt><dd>Take all five tricks with no trumps, but in every suit the ten is highest, then king, queen, jack, and the ace is lowest.</dd>
+        <dt>Kontra-Schnapser, 12</dt><dd>Forehand's <i>opponents</i> take a Schnapser in forehand's trumps: the first three tricks with 66. The announcer leads.</dd>
+        <dt>Farben-Gang, 18</dt><dd>Anyone but forehand holding all five cards of one suit shows them and scores at once, unplayed.</dd>
+        <dt>Kontra-Bauernschnapser, 24</dt><dd>Forehand's opponents take all five tricks in forehand's trumps. The announcer leads.</dd>
+        <dt>Herren-Schnapser, 24</dt><dd>Forehand holding all five trumps shows them and scores at once.</dd>
+        <dt>Subkontra</dt><dd>After Rekontra, the doubling side may double once more, to ×8.</dd>
+        <dt>Wrong 66</dt><dd>A wrong claim in Bauernschnapsen gives the other side what the claim would have scored: 1, 2 or 3.</dd>
+      </dl>
 
       <h3>Variants you may meet</h3>
       <ul>
         <li><b>Sharp Schnapsen</b> (<i>scharfes Schnapsen</i>): no looking at won tricks; no closing and no swapping the jack with only two cards left; for a marriage you must lead the king; and no marriage or swap before you have won a trick.</li>
         <li>Looking only at the last trick you won, or not at all.</li>
         <li>In some tournaments a successful close is scored on the other side's points at the end, not at the moment of closing.</li>
-        <li>More announcements in Bauernschnapsen: Zehner-Gang (ten above king), Kontra-Schnapser and Kontra-Bauernschnapser for forehand's opponents, Farben-Gang (all five of a suit) and Herren-Schnapser (all five trumps), and a third doubling, <i>Subkontra</i>.</li>
-        <li><i>Schneider</i>: in Bauernschnapsen, beating a team that has no game points at all counts as two Bummerl.</li>
       </ul>
       <p class="rec-note">Written for this game from the rules at pagat.com and the Austrian tournament rules published by TU Wien.</p>
     </div>

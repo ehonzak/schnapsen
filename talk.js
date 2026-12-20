@@ -267,7 +267,7 @@
   function trick(s, names, mood, level, capBefore) {
     if (s.contract.type !== 'normal') return null;
     const n = s.n;
-    const win = G.best(s.trick, s.trump);
+    const win = G.best(s.trick, s.trump, G.tenHigh(s));
     const side = team(win.p);
     const pot = s.trick.reduce((a, t) => a + points(t.c), 0);
     const led = suit(s.trick[0].c);
