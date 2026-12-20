@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Schnapsen</title>
+  <meta name="description" content="Schnapsen and Bauernschnapsen against the computer.">
+  <meta name="theme-color" content="#16305a">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="bar">
+    <div class="side" id="us"></div>
+    <div id="middle"></div>
+    <div class="side" id="them"></div>
+    <button type="button" id="menu-btn">Menu</button>
+  </header>
+
+  <main id="table" aria-label="Card table"></main>
+  <div id="plates"><button type="button" id="peek" hidden><span>First trick</span></button><button type="button" id="mine" hidden><span>Your tricks</span></button><div id="left" role="status" hidden></div></div>
+  <section id="actions" aria-label="Your move">
+    <p id="prompt" role="status"></p>
+    <div id="buttons"></div>
+  </section>
+
+  <dialog id="menu" aria-labelledby="menu-title">
+    <div class="fan" id="menu-fan" aria-hidden="true"></div>
+    <h1 id="menu-title">Schnapsen</h1>
+    <form method="dialog" id="options">
+      <fieldset data-key="mode"><legend>Game</legend>
+        <label><input type="radio" name="mode" value="2"><span><b>Schnapsen</b>You against one</span></label>
+        <label><input type="radio" name="mode" value="4"><span><b>Bauernschnapsen</b>You and a partner against two</span></label>
+      </fieldset>
+      <div class="who">
+        <fieldset data-key="poldi"><legend id="poldi-legend">Poldi</legend><label><input type="radio" name="poldi" value="easy"><span>Easy</span></label><label><input type="radio" name="poldi" value="medium"><span>Medium</span></label><label><input type="radio" name="poldi" value="hard"><span>Hard</span></label></fieldset>
+        <fieldset data-key="resi" class="four"><legend>Resi, your partner</legend><label><input type="radio" name="resi" value="easy"><span>Easy</span></label><label><input type="radio" name="resi" value="medium"><span>Medium</span></label><label><input type="radio" name="resi" value="hard"><span>Hard</span></label></fieldset>
+        <fieldset data-key="ferdl" class="four"><legend>Ferdl, opponent</legend><label><input type="radio" name="ferdl" value="easy"><span>Easy</span></label><label><input type="radio" name="ferdl" value="medium"><span>Medium</span></label><label><input type="radio" name="ferdl" value="hard"><span>Hard</span></label></fieldset>
+      </div>
+      <fieldset data-key="deck"><legend>Cards</legend>
+        <label><input type="radio" name="deck" value="schnaps"><span><b>B D K</b>Schnapskarten Französisch</span></label>
+        <label><input type="radio" name="deck" value="standard"><span><b>J Q K</b>Standard deck</span></label>
+        <label><input type="radio" name="deck" value="doppel"><span><b>U O K</b>Doppel&shy;deutsche</span></label>
+      </fieldset>
+      <fieldset data-key="talk"><legend>Table talk</legend>
+        <label><input type="radio" name="talk" value="lively"><span>Lively</span></label>
+        <label><input type="radio" name="talk" value="some"><span>Now and then</span></label>
+        <label><input type="radio" name="talk" value="off"><span>Off</span></label>
+      </fieldset>
+      <div class="pair">
+        <fieldset data-key="speed"><legend>Speed</legend>
+          <label><input type="radio" name="speed" value="normal"><span>Normal</span></label>
+          <label><input type="radio" name="speed" value="fast"><span>Fast</span></label>
+        </fieldset>
+        <fieldset data-key="sound"><legend>Sound</legend>
+          <label><input type="radio" name="sound" value="on"><span>On</span></label>
+          <label><input type="radio" name="sound" value="off"><span>Off</span></label>
+        </fieldset>
+      </div>
+      <div class="pair">
+        <fieldset data-key="hold"><legend>After each trick</legend>
+          <label><input type="radio" name="hold" value="pause"><span>Pause</span></label>
+          <label><input type="radio" name="hold" value="tap"><span>Wait for tap</span></label>
+        </fieldset>
+        <fieldset data-key="count"><legend>Counting points</legend>
+          <label><input type="radio" name="count" value="game"><span>Game counts</span></label>
+          <label><input type="radio" name="count" value="own"><span>I count</span></label>
+        </fieldset>
+      </div>
+    </form>
+    <div class="foot">
+    <div class="row">
+      <button type="button" id="learn-btn">Learn to play</button>
+      <button type="button" id="rules-btn">Rules</button>
+    </div>
+    <div class="row">
+      <button type="button" id="resume-btn">Back to game</button>
+      <button type="button" class="main" id="start-btn" autofocus>New match</button>
+    </div>
+    </div>
+  </dialog>
+
+  <section id="coach" aria-labelledby="coach-title" hidden>
+    <div class="coach-head"><h2 id="coach-title"></h2><button type="button" id="coach-quit">End lesson</button></div>
+    <p id="coach-text" role="status"></p>
+    <div id="coach-buttons"></div>
+  </section>
+
+  <dialog id="learn" aria-labelledby="learn-title">
+    <h2 id="learn-title">Learn to play</h2>
+    <p>Short lessons on the real table. A match you have started is kept.</p>
+    <div class="scroll" id="lessons"></div>
+    <button type="button" id="learn-close">Back to menu</button>
+  </dialog>
+
+  <dialog id="result" aria-labelledby="result-title">
+    <h2 id="result-title"></h2>
+    <p id="result-why"></p>
+    <p id="result-word" hidden></p>
+    <table id="result-table"></table>
+    <div class="row">
+      <button type="button" id="result-menu">Menu</button>
+      <button type="button" id="tricks-btn">See tricks</button>
+      <button type="button" class="main" id="next-btn" autofocus>Next deal</button>
+    </div>
+  </dialog>
+
+  <dialog id="first" aria-labelledby="first-title">
+    <h2 id="first-title"></h2>
+    <div id="first-cards"></div>
+    <button type="button" class="main" id="first-close">Back to game</button>
+  </dialog>
+
+  <dialog id="tricks" aria-labelledby="tricks-title">
+    <h2 id="tricks-title">Tricks in this deal</h2>
+    <p id="tricks-trump"></p>
+    <div class="scroll" id="tricks-list" tabindex="0"></div>
+    <button type="button" class="main" id="tricks-close" autofocus>Back to game</button>
+  </dialog>
+
+  <dialog id="rules" aria-labelledby="rules-title">
+    <h2 id="rules-title">Rules used here</h2>
+    <div class="scroll">
+      <p><b>Your hand:</b> tap a card, or drag it to the middle, to play it. Drag it sideways to rearrange your hand.</p>
+      <h3>Both games</h3>
+      <p>Twenty cards: ace 11, ten 10, king 4, queen 3, jack 2. The ten beats the king. The side that reaches <b>66 points</b> first wins the deal. The game counts for you and stops as soon as a side has 66.</p>
+      <p><b>Doppeldeutsche cards</b> have German suits: hearts, leaves, bells and acorns. The Unter (U) is the jack, the Ober (O) is the queen, X is the ten, and the four seasons (A) are the aces.</p>
+      <p><b>I count:</b> with this setting, from the next deal on, the totals are hidden and you must declare 66 yourself when you lead or announce a marriage. If you are short, your opponents score 2, or 3 if they have no trick. The computer players always declare in time.</p>
+      <p><b>Marriage:</b> lead a king or queen while holding the other one of that suit. Announce it for 20 points, or 40 in trumps, or just play the card and say nothing. The points count once your side has taken a trick.</p>
+      <p><b>A won deal is worth</b> 1 point, 2 if the losers have under 33, or 3 if they took no trick. If nobody reaches 66, the last trick wins 1 point.</p>
+      <p><b>First trick:</b> you may look at the first trick your opponents won at any time. Tap their pile. Later tricks stay face down.</p>
+      <h3>Schnapsen</h3>
+      <p>Five cards each, and one turned up to set trumps. After each trick both players draw. Until the draw pile is gone, you may play any card.</p>
+      <p>Once the pile is closed or used up, you must follow suit and beat the card if you can. If you can't follow, you must trump.</p>
+      <p><b>When leading</b>, you may swap the trump jack for the turned-up card (tap that card, or drag your jack onto it), or close the pile (tap it, or drag the turned-up card over it), as long as more than two cards are left in it.</p>
+      <p><b>Closing</b> means you promise to reach 66 with no more drawing. What you can win is fixed at that moment. If you fail, your opponent scores 2, or 3 if they had no trick when you closed. First to 7 wins the match.</p>
+      <h3>Bauernschnapsen</h3>
+      <p>Partners sit opposite. The player after the dealer names trumps from their first three cards, or has one of their next two turned up. Everyone must always follow suit, beat the card if they can, and trump if they can't follow.</p>
+      <p>Then players may announce something higher:</p>
+      <dl>
+        <dt>Bettler, 5</dt><dd>Take no trick. No trumps; your partner sits out. You lead.</dd>
+        <dt>Schnapser, 6</dt><dd>Take the first three tricks yourself and reach 66. Only for the side that named trumps.</dd>
+        <dt>Gang, 9</dt><dd>Take all five tricks yourself with no trumps. You lead.</dd>
+        <dt>Bauernschnapser, 12</dt><dd>Take all five tricks yourself with trumps. Only for the side that named trumps.</dd>
+      </dl>
+      <p>If an announcement fails, the other side scores its value. Opponents may say <b>Kontra</b> to double the deal, and the announcing side may answer <b>Rekontra</b> to double again. First team to 24 wins the match.</p>
+    </div>
+    <button type="button" class="main" id="rules-close">Close</button>
+  </dialog>
+
+  <script src="engine.js"></script>
+  <script src="ai.js"></script>
+  <script src="cards.js"></script>
+  <script src="talk.js"></script>
+  <script src="learn.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>
