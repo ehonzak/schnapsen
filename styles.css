@@ -192,6 +192,9 @@ figure.top div { box-shadow: 0 0 0 3px var(--red); }
 #actions > * { pointer-events: auto; }
 #prompt { pointer-events: none; font-weight: 600; text-shadow: 0 1px 3px #000a; text-align: center; }
 #prompt:empty, #buttons:empty { display: none; }
+/* The last seconds of your time for a move, online: at the end of the prompt's own line. */
+#prompt[data-clock]::after { content: attr(data-clock); display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: #0008; color: var(--gold); font-weight: 700; font-variant-numeric: tabular-nums; text-shadow: none; }
+#prompt[data-low]::after { background: #b8261f; color: #fff; }
 #buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 #buttons button {
   min-height: 46px;
@@ -257,6 +260,44 @@ dialog button:focus-visible { outline-color: var(--cloth); }
 dialog > .main, #learn-close { flex: none; }
 dialog button.gold { background: var(--gold); }
 .foot { position: sticky; bottom: -20px; display: flex; flex-direction: column; gap: 8px; margin: 0 -20px -20px; padding: 10px 20px 16px; background: var(--paper); border-top: 1px solid #1c243333; }
+/* ---- playing online ---- */
+#online .row { display: flex; gap: 8px; flex: none; }
+#online .row button { flex: 1; }
+#on-start, #on-lobby { display: flex; flex-direction: column; gap: 10px; }
+#on-start p, #on-lobby p { margin: 0; }
+.field { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+.field input, .join input { font: inherit; font-size: 18px; padding: 8px 10px; border: 2px solid #1c243355; border-radius: 7px; background: #fff; min-height: 44px; }
+.join { display: flex; gap: 8px; }
+.join input { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: 0.2em; }
+.or { text-align: center; opacity: .7; }
+.code { display: flex; align-items: center; gap: 8px; font-size: 18px; }
+#on-codeshow { font-size: 26px; letter-spacing: 0.15em; }
+#on-share { margin-left: auto; min-height: 40px; }
+#on-seats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+#on-seats li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 2px solid #1c243333; border-radius: 7px; min-height: 48px; }
+#on-seats li.me { border-color: var(--cloth); }
+#on-seats li span { font-size: 13px; opacity: .75; min-width: 52px; }
+#on-seats li b { flex: 1; font-weight: 600; }
+#on-seats li button { min-height: 36px; }
+#on-status:empty, #on-watch:empty { display: none; }
+#on-last { padding: 6px 10px; border-radius: 7px; background: #1c243312; }
+
+/* ---- quick reactions, online ---- */
+#react-btn { position: absolute; left: 10px; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--gold); background: var(--cloth-dark); color: var(--gold); pointer-events: auto; display: grid; place-items: center; padding: 0; }
+#react-btn[hidden] { display: none; }
+#react-btn[aria-expanded="true"] { background: var(--gold); color: var(--ink); }
+#reacts { position: absolute; left: 10px; z-index: 420; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; border-radius: 10px; background: var(--paper); box-shadow: 0 6px 24px #0009; pointer-events: auto; width: min(300px, calc(100vw - 20px)); }
+#reacts[hidden] { display: none; }
+#reacts button { min-height: 44px; border: 1px solid #1c243333; border-radius: 7px; background: #fff; color: var(--ink); font-weight: 600; line-height: 1.1; padding: 4px 6px; }
+#reacts button small { display: block; font-weight: 400; font-size: 12px; opacity: .7; }
+#reacts button:hover { background: var(--gold); }
+#result-deals summary { cursor: pointer; font-size: 15px; }
+#result-deals ol { margin: 6px 0 0; padding-left: 26px; max-height: 132px; overflow: auto; font-size: 15px; line-height: 1.45; }
+#on-status { color: var(--red); margin: 0; }
+#online fieldset.mode { flex: none; }
+#on-leave { display: none; }
+#online:has(#on-lobby:not([hidden])) #on-leave { display: block; }
+
 /* ---- extra rules ---- */
 .extras { border: 2px solid #1c243333; border-radius: 8px; padding: 0 8px; }
 .extras summary { min-height: 44px; display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; }
