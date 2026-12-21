@@ -1649,9 +1649,11 @@
   });
   $('on-go').addEventListener('click', () => { if (net) { hostSetup(); net.send({ t: 'start' }); } });
   $('on-share').addEventListener('click', async () => {
-    const link = `${location.origin}${location.pathname}#join=${net.code}`;
+    const link = Net.inviteLink(net.code);
     try {
-      if (navigator.share) await navigator.share({ title: 'Schnapsen', text: `Join my Schnapsen table: ${net.code}`, url: link });
+      // The Android app hands it to the phone's share sheet.
+      if (window.SchnapsenApp) window.SchnapsenApp.share(`Join my Schnapsen table: ${net.code} ${link}`);
+      else if (navigator.share) await navigator.share({ title: 'Schnapsen', text: `Join my Schnapsen table: ${net.code}`, url: link });
       else { await navigator.clipboard.writeText(link); $('on-status').textContent = 'Invite link copied.'; }
     } catch { /* the share sheet was closed */ }
   });

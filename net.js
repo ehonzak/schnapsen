@@ -13,6 +13,10 @@
   // Where the table server is: on Cloudflare. While testing on this PC, the local one (port 8787,
   // or ?server=PORT), or the real one with ?server=live.
   const LIVE = 'https://schnapsen-tables.schnapsen-tables.workers.dev';
+  // Invitations always point at the public page, also from the Android app (whose own address,
+  // schnapsen.invalid, is only inside the app) and from a test copy on this PC.
+  const PAGE = 'https://ehonzak.github.io/schnapsen/';
+  const inviteLink = (code) => `${location.hostname === 'ehonzak.github.io' ? location.origin + location.pathname : PAGE}#join=${code}`;
   const local = ['127.0.0.1', 'localhost'].includes(location.hostname);
   const asked = new URLSearchParams(location.search).get('server');
   const SERVER = !local || asked === 'live' ? LIVE : `http://${location.hostname}:${Number(asked) || 8787}`;
@@ -161,14 +165,18 @@
         clearTimeout(retry);
         document.removeEventListener('visibilitychange', wake);
         window.removeEventListener('online', wake);
+        window.removeEventListener('app-pause', sleep);
+        window.removeEventListener('app-resume', wake);
         if (ws) ws.close();
       },
     };
     // A phone that was locked or lost its signal: reconnect at once when it is back, rather than
     // waiting for the next try. After a long sleep the old connection may be dead without knowing.
+    // The Android app says so itself (app-pause, app-resume): its page may not notice being hidden.
+    function sleep() { if (!hiddenAt) hiddenAt = Date.now(); }
     function wake() {
       if (closed) return;
-      if (document.hidden) { hiddenAt = Date.now(); return; }
+      if (document.hidden) { sleep(); return; }
       const long = hiddenAt && Date.now() - hiddenAt > 15000;
       hiddenAt = 0;
       if (ws && ws.readyState === 1 && !long) return;
@@ -180,6 +188,8 @@
     }
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('online', wake);
+    window.addEventListener('app-pause', sleep);
+    window.addEventListener('app-resume', wake);
     function open() {
       ws = new WebSocket(`${SERVER.replace(/^http/, 'ws')}/table/${code}`);
       ws.onopen = () => {
@@ -236,7 +246,7 @@
 
   window.SchnapsenNet = {
     available: !!SERVER,
-    REACTIONS,
+    REACTIONS, inviteLink,
     HIDDEN, turnRound, fill, settleSources, connect, newCode,
     from, sideOf,
     name: () => load().name || '',
