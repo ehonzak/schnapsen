@@ -8,6 +8,8 @@
   const LESSONS = window.SchnapsenLessons;
   const Net = window.SchnapsenNet;
   const Motion = window.SchnapsenMotion;
+  const Sound = window.SchnapsenSound;
+  const Moments = window.SchnapsenMoments;
   const $ = (id) => document.getElementById(id);
   const OPTIONS = 'schnapsen.options.v1';
   const MATCH = 'schnapsen.match.v1';
@@ -16,7 +18,7 @@
   const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const store = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* play on unsaved */ } };
 
-  const opts = Object.assign({ mode: '2', level: 'medium', partner: 'medium', deck: 'schnaps', speed: 'normal', sound: 'on', hold: 'pause', count: 'game', talk: 'lively', last: 'auto', rules: {}, motion: 'lively' }, load(OPTIONS));
+  const opts = Object.assign({ mode: '2', level: 'medium', partner: 'medium', deck: 'schnaps', speed: 'normal', sound: 'on', hold: 'pause', count: 'game', talk: 'lively', last: 'auto', rules: {}, motion: 'lively', buzz: 'on' }, load(OPTIONS));
   // Extra rules, each switched on in the menu. Only Schneider applies to both games.
   const EXTRAS = ['schneider', 'zehner', 'farben', 'herren', 'kontraSchnapser', 'kontraBauern', 'asBettler', 'subkontra', 'claimAsIf'];
   // Clear what a removed feature (online AI opponents) may have saved here, API keys included.
@@ -70,55 +72,17 @@
   let closing = false; // the trump is turned over on the pile while you confirm closing it
   let fresh = null;    // the card you drew last, kept raised until you play
 
-  // ---- sound, made with Web Audio ----
-  let audio = null;
-  function tone(from, to, time, level, at = 0, type = 'sine') {
-    const t = audio.currentTime + at;
-    const o = audio.createOscillator();
-    const g = audio.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(from, t);
-    o.frequency.exponentialRampToValueAtTime(to, t + time);
-    g.gain.setValueAtTime(level, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + time);
-    o.connect(g).connect(audio.destination);
-    o.start(t);
-    o.stop(t + time);
-  }
-  function swish(freq, time, level, at = 0) {
-    const t = audio.currentTime + at;
-    const b = audio.createBuffer(1, audio.sampleRate * time, audio.sampleRate);
-    const d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
-    const src = audio.createBufferSource();
-    src.buffer = b;
-    const f = audio.createBiquadFilter();
-    f.type = 'bandpass';
-    f.frequency.value = freq;
-    const g = audio.createGain();
-    g.gain.value = level;
-    src.connect(f).connect(g).connect(audio.destination);
-    src.start(t);
-  }
-  const SOUNDS = {
-    play: () => { swish(1900, 0.09, 0.7); tone(190, 90, 0.08, 0.2, 0.05); },
-    riffle: () => { for (let i = 0; i < 9; i++) swish(2900, 0.03, 0.3, i * 0.022 * pace()); },
-    draw: () => swish(2600, 0.11, 0.5),
-    take: () => swish(1200, 0.2, 0.5),
-    deal: () => { for (let i = 0; i < 10; i++) swish(2300 + (i % 3) * 300, 0.07, 0.4, i * 0.095 * pace()); },
-    say: () => { tone(520, 520, 0.14, 0.1, 0, 'triangle'); tone(780, 780, 0.22, 0.1, 0.1, 'triangle'); },
-    won: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.45, 0.11, i * 0.12, 'triangle')),
-    lost: () => [392, 349, 294].forEach((f, i) => tone(f, f, 0.45, 0.11, i * 0.17, 'triangle')),
-  };
-  function sound(name) {
-    if (audio && opts.sound === 'on' && audio.state === 'running') SOUNDS[name]();
-  }
-  document.addEventListener('pointerdown', () => {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    if (!audio) audio = new Ctx();
-    if (audio.state !== 'running') audio.resume().catch(() => {});
-  }, { capture: true });
+  // ---- sound and touch ----
+  Sound.init({ on: () => opts.sound === 'on' });
+  const sound = Sound.play;
+  // Sounds come from where things happen on the table.
+  const side = (x) => Math.max(-0.7, Math.min(0.7, (x / window.innerWidth * 2 - 1) * 0.8));
+  const sideOf = (p) => side(seat(p, measure())[0]);
+  // A light tap in the hand, on phones that can.
+  const canBuzz = 'vibrate' in navigator && window.matchMedia('(pointer: coarse)').matches;
+  const buzz = (ms) => { if (canBuzz && opts.buzz === 'on') navigator.vibrate(ms); };
+  // Slaps, light and banners go with the moving pictures.
+  const showy = () => opts.motion !== 'off';
 
   // ---- cards on the table: twenty elements that only ever move ----
 
@@ -317,16 +281,24 @@
 
   let last = new Array(20).fill(null);
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
-  // A travelling card is picked up off the table and set down again.
-  function lift(el, far, ms, delay) {
+  // A travelling card is picked up off the table and set down again; with force, slapped down.
+  const LANDS = 0.86; // how far into its journey a card touches the table
+  function lift(el, far, ms, delay, force = 0) {
     const flip = el.firstChild;
+    if (force) {
+      flip.animate([{ translate: '0 0', scale: 1, rotate: '0deg', easing: 'ease-out' },
+        { translate: `0 ${-far * 0.07}px`, scale: 1.12 + force * 0.2, rotate: `${(Math.random() - 0.5) * 14}deg`, offset: 0.5, easing: 'ease-in' },
+        { translate: '0 0', scale: 1 - force * 0.045, rotate: '0deg', offset: LANDS, easing: 'ease-out' }, { translate: '0 0', scale: 1, rotate: '0deg' }], { duration: ms, delay });
+      for (const face of flip.children) face.animate([{}, { boxShadow: `0 2px 3px #0004, 0 ${20 + force * 16}px ${28 + force * 14}px #0007`, offset: 0.5 }, { boxShadow: '0 1px 2px #0009, 0 2px 4px #0005', offset: LANDS }, {}], { duration: ms, delay });
+      return;
+    }
     const how = { duration: ms, delay, easing: 'ease-in-out' };
     const turn = (Math.random() - 0.5) * 12;
     flip.animate([{ translate: '0 0', scale: 1, rotate: '0deg' }, { translate: `0 ${-far * 0.06}px`, scale: 1.12, rotate: `${turn}deg`, offset: 0.45 }, { translate: '0 0', scale: 1, rotate: '0deg' }], how);
     for (const side of flip.children) side.animate([{}, { boxShadow: '0 2px 3px #0004, 0 20px 28px #0006', offset: 0.45 }, {}], how);
   }
-  // put: places that override the usual ones. move: how long a card travels, in ms.
-  function render(v = s, { delays = {}, still = false, put = {}, move = 440 } = {}) {
+  // put: places that override the usual ones. move: how long a card travels, in ms. force: cards that land hard, 0..1.
+  function render(v = s, { delays = {}, still = false, put = {}, move = 440, force = {} } = {}) {
     const m = measure();
     const at = places(v);
     Object.entries(put).forEach(([c, a]) => { at[c] = a; });
@@ -348,7 +320,7 @@
       const was = last[c];
       const travels = was && Math.hypot(was.x - a.x, was.y - a.y) > m.cw * 0.7;
       const inHand = v.hands[0].includes(c);
-      if (travels && !still && c !== held && !calm.matches) lift(el, Math.hypot(was.x - a.x, was.y - a.y), move * pace(), (delays[c] || 0) * pace());
+      if (travels && !still && c !== held && !calm.matches) lift(el, Math.hypot(was.x - a.x, was.y - a.y), move * pace(), (delays[c] || 0) * pace(), force[c]);
       el.classList.toggle('swap', c === swap);
       el.classList.toggle('shut', shutters.includes(c));
       el.classList.toggle('fresh', c === fresh && inHand);
@@ -527,7 +499,7 @@
   $('peek').addEventListener('click', showFirstTrick);
   $('first-close').addEventListener('click', () => $('first').close());
 
-  function bubble(p, text) {
+  function bubble(p, text, quiet) {
     const m = measure();
     let [x, y] = seat(p, m);
     if (p === 0) {
@@ -545,7 +517,7 @@
     el.style.top = `${y}px`;
     $('plates').append(el);
     setTimeout(() => el.remove(), 1750);
-    sound('say');
+    if (!quiet) sound('say', { pan: sideOf(p) * 0.6 });
   }
   // ---- table talk ----
   // One remark at a time, over the speaker's hidden cards, so it never covers the trick.
@@ -614,6 +586,7 @@
     const me = ++run;
     if (release) release();
     hush();
+    Moments.clear();
     quietUntil = 0;
     cards.forEach((el) => el.classList.remove('won'));
     choice = null;
@@ -650,35 +623,49 @@
     renderBar(s);
     void $('table').offsetWidth;
     await wait(250);
-    // Riffle twice: split into two packets, then drop them back together.
-    const { cw } = measure();
-    for (let i = 0; i < 2; i++) {
+    // One real shuffle, timed to its recording: two packets, riffled into each other, then bent up in a
+    // bridge and let fall together. On Fast the bridge is left out; the rest keeps the recording's time.
+    const { cw, ch } = measure();
+    const real = (ms) => ms / pace();
+    const pack = deckView.talon;
+    const half = (c, k, x, y, rot) => { const left = k % 2; return { ...last0[c], x: last0[c].x + (left ? -x : x), y: last0[c].y - y, rot: left ? -rot : rot }; };
+    const last0 = last;
+    const heap = (x, y, rot) => Object.fromEntries(pack.map((c, k) => [c, half(c, k, x, y, rot)]));
+    const stagger = (ms) => Object.fromEntries(pack.map((c, k) => [c, real(k * ms)]));
+    sound('flick');
+    render(deckView, { put: heap(cw * 0.56, 0, 7), move: real(190) });
+    await wait(real(210));
+    if (me !== run) return;
+    sound('riffle');
+    const quick = opts.speed === 'fast';
+    render(deckView, { put: quick ? {} : heap(cw * 0.2, 0, 4), delays: stagger(22), move: real(170) });
+    await wait(real(quick ? 620 : 610));
+    if (me !== run) return;
+    if (!quick) {
+      render(deckView, { put: heap(cw * 0.13, ch * 0.13, 9), move: real(150) });
+      await wait(real(110));
       if (me !== run) return;
-      const put = {};
-      const back = {};
-      deckView.talon.forEach((c, k) => {
-        const left = k % 2 === i;
-        put[c] = { ...last[c], x: last[c].x + (left ? -1 : 1) * cw * 0.5, rot: left ? -7 : 7 };
-        back[c] = k * 9;
-      });
-      sound('draw');
-      render(deckView, { put, move: 190 });
-      await wait(210);
+      sound('bridge');
+      await wait(real(120));
       if (me !== run) return;
-      sound('riffle');
-      render(deckView, { delays: back, move: 170 });
-      await wait(380);
+      render(deckView, { delays: stagger(14), move: real(190) });
+      await wait(real(470));
     }
     if (me !== run) return;
     const delays = {};
     order.forEach((c, i) => { delays[c] = i * 95; });
-    sound('deal');
     render(s, { delays });
+    dealt(order, 95);
     await wait(order.length * 95 + 500);
     if (me !== run) return;
     chat(() => Talk.start(match, G.TARGET[match.n], mood()));
     if (net) return; // the server's next message carries on
     turns(me);
+  }
+
+  // One small sound for every card dealt, from the side it goes to.
+  function dealt(list, gap) {
+    list.forEach((c, i) => sound('flick', { at: (i * gap + 40) / 1000 * pace(), pan: side(last[c].x), gain: 0.75, far: !s.hands[0].includes(c) }));
   }
 
   async function turns(me) {
@@ -758,6 +745,14 @@
     const trumped = G.suit(w.c) === s.trump && G.suit(s.trick[0].c) !== s.trump;
     cards[w.c].classList.add('won');
     acting = Motion.won(w.c);
+    // A card that already led is lifted and slapped down once more; one that has just landed has done it.
+    if (s.trick[s.trick.length - 1].c !== w.c && showy()) {
+      const a = last[w.c];
+      cards[w.c].firstChild.animate([{ scale: 1, easing: 'ease-out' }, { scale: 1.13, offset: 0.55, easing: 'ease-in' }, { scale: 0.97, offset: 0.85 }, { scale: 1 }], { duration: 300 * pace() });
+      sound('land', { at: 0.25 * pace(), pan: side(a.x), gain: 0.8 });
+      setTimeout(() => Moments.thump(a.x, a.y, measure().cw * a.size, 0.45), 250 * pace());
+    }
+    if (isYou(w.p) || (s.n === 4 && w.p === 2 && !watching())) buzz(18);
     ask(`${names()[w.p]} ${isYou(w.p) ? 'take' : 'takes'} the trick${trumped ? ` with a trump (${suitName(s.trump).toLowerCase()})` : ''}`,
       opts.hold === 'tap' ? [{ label: 'Continue', main: true, run: () => {} }] : []);
     return cards[w.c];
@@ -790,20 +785,75 @@
         s.hands[p].filter((c) => !before.hands[p].includes(c)).forEach((c) => { delays[c] = i++ * 90; });
       }
       if (move.suit === 'turn') reveal.add(s.trumpCard);
-      sound('deal');
-    } else if (move.t === 'play') sound('play');
-    else if (move.t === 'exchange' || move.t === 'close') sound('draw');
-    render(s, { delays });
-    if (move.t === 'play') Motion.played(move.c);
+    } else if (move.t === 'exchange') sound('gather', { pan: side(last[before.trumpCard].x) });
+    const pair = married && move.t === 'play' && showy() ? marriagePair(move.c) : null;
+    const from = move.t === 'play' ? last[move.c] : null;
+    const force = move.t === 'play' ? weight(before, move.c) : 0;
+    render(s, { delays, put: pair ? pair.put : {}, force: force && showy() ? { [move.c]: force } : {} });
+    if (move.t === 'play') {
+      Motion.played(move.c);
+      landing(me, move.c, from, pair ? 0.3 : force, before.turn);
+    } else if (move.t === 'trump') dealt(Object.keys(delays).map(Number), 90);
+    else if (move.t === 'close') {
+      const top = last[s.talon[s.talon.length - 1]];
+      sound('shut', { pan: side(top.x) });
+      buzz(25);
+      if (showy()) setTimeout(() => { if (me === run) Moments.shut(top.x, top.y, measure().cw * top.size); }, 130);
+    }
     const quietPass = move.t === 'pass' && before.phase === 'kontra';
-    said.forEach((e) => bubble(e.p, SAY[e.say](e)));
+    said.forEach((e) => bubble(e.p, SAY[e.say](e), ['marriage', 'close'].includes(e.say)));
+    if (married) sound(married.worth === 40 ? 'forty' : 'twenty', { at: pair ? 0.3 * pace() : 0.05 });
     if (s.phase !== 'over') chat(() => Talk.moved(before, s, move, named, mood()), said.length ? 1800 : 100);
+    if (pair) {
+      const ms = net ? 1300 : 1900;
+      buzz([20, 70, 20]);
+      Moments.marriage(pair.x, pair.y, pair.cw, married.worth, ms * pace());
+      await wait(ms);
+      if (me !== run) return;
+      render(); // one stays on the table, the other goes back to its hand
+      await wait(380);
+      return;
+    }
     await wait(move.t === 'trump' ? 1500 : said.length ? 950 : quietPass ? 60 : 430);
     if (me !== run) return;
     if (move.t === 'trump' && reveal.size) {
       reveal.clear();
       render();
     }
+  }
+
+  // How hard a card comes down: harder for an ace or ten, for one that beats the trick, most with a trump.
+  function weight(v, c) {
+    let f = 0.35 + (G.rank(c) >= G.K + 1 ? 0.12 : 0);
+    if (v.trick.length && G.best(v.trick.concat({ p: v.turn, c }), v.trump, G.tenHigh(v)).c === c) {
+      f += 0.22 + (G.suit(c) === v.trump && G.suit(v.trick[0].c) !== v.trump ? 0.3 : 0);
+    }
+    return Math.min(1, f);
+  }
+  // The sound of a card going to the table, and what happens when it gets there.
+  function landing(me, c, from, force, p) {
+    const to = last[c];
+    const far = !isYou(p);
+    if (from && Math.hypot(from.x - to.x, from.y - to.y) < measure().cw * 0.7) return; // it was put down before
+    const ms = (calm.matches ? 60 : 440 * LANDS) * pace();
+    const hard = force > 0.65;
+    Sound.card({ from: side(from ? from.x : to.x), to: side(to.x), hits: ms / 1000, force, far });
+    setTimeout(() => {
+      if (me !== run) return;
+      if (showy()) Moments.thump(to.x, to.y, measure().cw * to.size, force);
+      if (hard) buzz(24);
+      else if (isYou(p)) buzz(8);
+    }, ms);
+  }
+  // King and queen meet in the middle.
+  function marriagePair(c) {
+    const m = measure();
+    const mate = G.suit(c) * 5 + (G.rank(c) === G.K ? G.Q : G.K);
+    const size = m.trick;
+    const [k, q] = G.rank(c) === G.K ? [c, mate] : [mate, c];
+    const dx = m.cw * size * 0.53;
+    const spot = (x, rot, z) => ({ x, y: m.cy, rot, size, up: true, z });
+    return { x: m.cx, y: m.cy, cw: m.cw * size, put: { [k]: spot(m.cx - dx, 3, 250), [q]: spot(m.cx + dx, -3, 251) } };
   }
 
   async function settleTrick(me, next) {
@@ -817,14 +867,20 @@
     const to = last[won];
     const put = {};
     before.trick.forEach(({ c }, i) => { put[c] = { ...to, x: to.x + i * 2, y: to.y + i * 2, rot: to.rot + i * 3 - 4, z: c === won ? 110 : 100 + i }; });
+    sound('gather', { pan: side(to.x), at: 0.05 });
     render(before, { put, move: 260 });
     $('plates').querySelectorAll('.led').forEach((el) => el.remove());
     await wait(300);
     if (me !== run) return;
     const drawn = s.n === 2 ? [s.turn, 1 - s.turn].map((p) => s.hands[p].find((c) => !before.hands[p].includes(c))) : [];
-    sound('take');
+    const off = () => {
+      const a = last[won];
+      sound('sweep', { pan: [side(to.x), side(a.x)] });
+      sound('land', { at: 0.36 * pace(), pan: side(a.x), gain: 0.4, far: true });
+    };
     if (drawn[0] === undefined) {
       render();
+      off();
       await wait(480);
       return;
     }
@@ -833,6 +889,7 @@
     view.talon = before.talon;
     view.hands = before.hands;
     render(view);
+    off();
     await wait(430);
     for (let i = 0; i < 2; i++) {
       if (me !== run) return;
@@ -840,8 +897,8 @@
       if (p === 0) fresh = drawn[i];
       view.hands = view.hands.map((h, q) => (q === p ? h.concat(drawn[i]) : h));
       view.talon = view.talon.filter((c) => c !== drawn[i]);
-      sound('draw');
       render(view);
+      sound('flick', { pan: side(last[drawn[i]].x), far: p !== 0 });
       await wait(380);
     }
     await wait(160);
@@ -937,8 +994,9 @@
     const tricks = s.tricks[0] + (s.n === 4 ? s.tricks[2] : 0);
     choice = c;
     closing = false;
-    sound('play');
+    const from = last[c];
     render();
+    landing(run, c, from, 0.3, 0);
     ask(`${suitName(G.suit(c))} marriage?`, [
       { label: `Announce ${worth}`, move: { t: 'play', c }, main: true },
       ...(s.manual && tricks && s.contract.type === 'normal' ? [{ label: `${worth} and 66`, move: { t: 'play', c, declare: true } }] : []),
@@ -956,7 +1014,7 @@
     if (lesson && !allowed({ t: 'close' })) { notYet(); return; }
     choice = null;
     closing = true;
-    sound('draw');
+    sound('flick', { pan: side(last[s.trumpCard].x) });
     render();
     ask('Close the pile? Nobody draws any more.', [
       { label: 'Close it', move: { t: 'close' }, main: true }, { label: 'Undo', run: undo }]);
@@ -1214,8 +1272,7 @@
       waiting = false;
       ask('');
       render();
-      sound(r.winner === 0 ? 'won' : 'lost');
-      await wait(1800);
+      await celebrate(me);
       if (me === run) showResult();
       return;
     }
@@ -1232,14 +1289,44 @@
     waiting = false;
     ask('');
     render();
-    sound(r.winner === 0 ? 'won' : 'lost');
     if (lesson) {
+      sound(r.winner === 0 ? 'won' : 'lost');
       await wait(900);
       if (me === run) endLesson();
       return;
     }
-    await wait(2200);
+    await celebrate(me);
     if (me === run) showResult();
+  }
+
+  // The end of a deal, before its result: 66 or an announcement made, then the match if that decides it.
+  // A tap moves on.
+  async function celebrate(me) {
+    const r = s.result;
+    const ours = r.winner === 0 && !watching();
+    const done = match.score[r.winner] >= G.TARGET[match.n];
+    const who = sides()[r.winner];
+    const wins = match.n === 4 || ours ? 'win' : 'wins';
+    const text = ['points', 'marriage'].includes(r.reason) ? '66!' : r.reason === 'made' ? `${LABEL[s.contract.type]}!` : '';
+    const score = document.querySelector(r.winner ? '#them strong' : '#us strong');
+    if (score && showy()) score.animate([{ scale: 1 }, { scale: 1.6, color: '#efbd45' }, { scale: 1 }], { duration: 600, delay: 250 });
+    if (text) {
+      sound('knock');
+      buzz(ours ? [25, 90, 25] : 15);
+      if (showy()) Moments.banner(text, `${who} ${wins} ${r.value} ${r.value === 1 ? 'point' : 'points'}`, { ours });
+    }
+    if (!done || !text) sound(done ? (ours ? 'match' : 'matchlost') : ours ? 'won' : 'lost', { at: text ? 0.35 : 0 });
+    if (!done || text) await hold(done ? 1500 : net ? 1900 : 2300);
+    if (me !== run || !done) { Moments.clear(); return; }
+    if (text) sound(ours ? 'match' : 'matchlost');
+    if (showy()) {
+      const marks = match.schneider ? 'Two Bummerl' : 'A Bummerl';
+      const loser = sides()[1 - r.winner];
+      Moments.banner(ours ? 'Match won!' : watching() ? 'Match over' : 'Match lost', `${marks} for ${loser === 'You' ? 'you' : loser}`, { ours, flowers: ours });
+    }
+    if (ours) buzz([30, 60, 30, 60, 80]);
+    await hold(3000);
+    Moments.clear();
   }
 
   function showResult() {
@@ -1318,6 +1405,7 @@
     if (!$('menu').open) $('menu').showModal();
   }
   function refreshMenu() {
+    $('buzz-set').hidden = !canBuzz;
     $('motion-note').hidden = !calm.matches || opts.motion === 'off';
     document.querySelectorAll('.four').forEach((el) => { el.hidden = opts.mode !== '4'; });
     document.querySelectorAll('.two-only').forEach((el) => { el.hidden = opts.mode === '4'; });
@@ -1340,6 +1428,7 @@
     else if (SEATS.includes(e.target.name)) hostSetup({ level: true });
     if (e.target.name === 'count' && net) net.send({ t: 'count', on: opts.count === 'own' });
     if (e.target.name === 'motion') Motion.stop();
+    if (e.target.name === 'buzz') buzz(18);
     if (['motion', 'deck'].includes(e.target.name)) Motion.ready();
     if (e.target.name === 'talk') { hush(); quietUntil = 0; }
     refreshMenu();
@@ -1786,6 +1875,7 @@
 
   // ---- start up ----
 
+  Moments.init({ table: $('table'), calm: () => calm.matches });
   dressCards();
   $('bar').hidden = true;
   const showBar = new MutationObserver(() => { $('bar').hidden = !s; });
