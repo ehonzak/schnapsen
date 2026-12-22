@@ -55,12 +55,21 @@
         </fieldset>
       </details>
       <details class="extras" id="settings">
-        <summary>Settings: <span>cards, talk, sound, speed…</span></summary>
+        <summary>Settings: <span>cards, table, faces, sound…</span></summary>
         <div class="set">
         <fieldset data-key="deck"><legend>Cards</legend>
           <label><input type="radio" name="deck" value="schnaps"><span><b>B D K</b>Schnapskarten Französisch</span></label>
           <label><input type="radio" name="deck" value="standard"><span><b>J Q K</b>Standard deck</span></label>
           <label><input type="radio" name="deck" value="doppel"><span><b>U O K</b>Doppel&shy;deutsche</span></label>
+        </fieldset>
+        <fieldset data-key="table"><legend>Table</legend>
+          <label><input type="radio" name="table" value="cloth"><span>Blue cloth</span></label>
+          <label><input type="radio" name="table" value="wood"><span>Dark wood</span></label>
+          <label><input type="radio" name="table" value="felt"><span>Green felt</span></label>
+        </fieldset>
+        <fieldset data-key="faces"><legend>Faces of the players</legend>
+          <label><input type="radio" name="faces" value="on"><span>Shown</span></label>
+          <label><input type="radio" name="faces" value="off"><span>Hidden</span></label>
         </fieldset>
         <fieldset data-key="motion"><legend>Moving pictures</legend>
           <label><input type="radio" name="motion" value="lively"><span>Lively</span></label>
@@ -337,6 +346,7 @@
   <script src="motion.js"></script>
   <script src="sound.js"></script>
   <script src="moments.js"></script>
+  <script src="faces.js"></script>
   <script src="ui.js"></script>
 </body>
 </html>

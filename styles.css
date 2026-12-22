@@ -25,6 +25,18 @@ body {
   user-select: none;
   -webkit-user-select: none;
 }
+/* The other tables: dark boards in a Gasthaus, bare or with a green cloth let in. */
+body[data-table=wood], body[data-table=felt] {
+  --cloth: #3a2010; --cloth-dark: #23120a; --print: #f7e9d0; --soft: #d8b98c;
+  background-color: #1d0f07;
+  background-image: radial-gradient(ellipse at 50% 42%, #ffc56a38, #ffb04f12 38%, #0000 60%), radial-gradient(ellipse at 50% 46%, #0000 45%, #080301b0), url(table/wood.webp);
+  background-size: cover;
+}
+body[data-table=felt]::before {
+  content: ""; position: fixed; z-index: -1; inset: calc(64px + env(safe-area-inset-top)) 9px 9px; border-radius: 20px;
+  background: radial-gradient(ellipse at 50% 42%, #ffdf9a30, #0000 58%), radial-gradient(ellipse at 50% 46%, #0000 40%, #020a05a8), url(table/felt.webp);
+  box-shadow: 0 0 0 2px #c79442, 0 0 0 3px #5b3a12, 0 0 0 7px #1a0d06, inset 0 3px 14px 3px #000a;
+}
 button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
@@ -46,6 +58,12 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .side strong { font-size: 28px; line-height: 1; min-width: 1.1em; text-align: center; font-variant-numeric: tabular-nums; }
 .side span { display: block; line-height: 1.15; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .side small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); font-variant-numeric: tabular-nums; }
+/* On the way to 66. */
+.side small.warm, .side small.hot, .side small.burning { width: fit-content; padding: 0 7px; margin: 0 -7px; border-radius: 9px; color: #ffdc93; background: #efbd4522; box-shadow: 0 0 9px #efbd4540; }
+.side small.hot { color: #ffd05e; background: #efa03540; box-shadow: 0 0 15px #efa03580; animation: heart 1.5s infinite; }
+.side small.burning { color: #fff; background: #d9541e; box-shadow: 0 0 20px 3px #ff7a2ecc; animation: heart .95s infinite; }
+#them small { margin-left: auto !important; }
+@keyframes heart { 0%, 45%, 100% { scale: 1; } 12% { scale: 1.09; } 24% { scale: 1; } 34% { scale: 1.05; } }
 #them > div { text-align: right; }
 #middle { display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
 .trump { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 6px; background: var(--paper); color: var(--ink); }
@@ -157,9 +175,18 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 }
 @keyframes say { 0% { opacity: 0; scale: .6; } 10% { opacity: 1; scale: 1.08; } 16%, 85% { opacity: 1; scale: 1; } 100% { opacity: 0; } }
 
+/* The other players' faces (faces.js). */
+.face { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; overflow: hidden; background: #4a2c17; box-shadow: 0 0 0 2.5px var(--gold), 0 4px 12px #000a; }
+.face img, .face video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.face video { opacity: 0; transition: opacity .2s; }
+.face.letter { display: grid; place-items: center; background: var(--paper); color: var(--ink); font-weight: 700; line-height: 1; }
+
 /* A remark: a speech bubble over the speaker's cards. */
 #talk { position: absolute; transform: translate(-50%, -50%); width: max-content; max-width: min(330px, 88vw); padding: 8px 13px; border-radius: 14px; background: #fff; color: var(--ink); font-size: 16px; line-height: 1.3; box-shadow: 0 3px 12px #0007; opacity: 0; transition: opacity .2s; }
 #talk.on { opacity: 1; }
+#talk { z-index: 2; }
+#talk.face-on { transform: translate(0, -50%); }
+#talk.face-on::before { content: ""; position: absolute; left: -7px; top: calc(50% - 7px); border: 7px solid #0000; border-left: 0; border-right-color: #fff; }
 #talk.west, #talk.east { max-width: min(230px, 46vw); }
 #talk.west { transform: translate(0, -100%); border-bottom-left-radius: 3px; }
 #talk.east { transform: translate(0, -100%); border-bottom-right-radius: 3px; }
@@ -397,4 +424,4 @@ dd { margin: 0 0 6px; }
   fieldset b { font-size: 15px; }
 }
 @media (max-height: 700px) { .fan { height: 70px; } dialog { padding: 16px; } .foot { bottom: -16px; margin: 0 -16px -16px; padding: 8px 16px 12px; } .fan { margin: -16px -16px 0; } dialog[open] { gap: 10px; } #options { gap: 8px; } }
-@media (prefers-reduced-motion: reduce) { *, *::before { animation-duration: .01s !important; transition-duration: .01s !important; } .say { animation: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation-duration: .01s !important; transition-duration: .01s !important; } .say { animation: none; } .side small.hot, .side small.burning { animation: none; } }

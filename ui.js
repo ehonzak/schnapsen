@@ -10,6 +10,7 @@
   const Motion = window.SchnapsenMotion;
   const Sound = window.SchnapsenSound;
   const Moments = window.SchnapsenMoments;
+  const Faces = window.SchnapsenFaces;
   const $ = (id) => document.getElementById(id);
   const OPTIONS = 'schnapsen.options.v1';
   const MATCH = 'schnapsen.match.v1';
@@ -18,7 +19,7 @@
   const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const store = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* play on unsaved */ } };
 
-  const opts = Object.assign({ mode: '2', level: 'medium', partner: 'medium', deck: 'schnaps', speed: 'normal', sound: 'on', hold: 'pause', count: 'game', talk: 'lively', last: 'auto', rules: {}, motion: 'lively', buzz: 'on' }, load(OPTIONS));
+  const opts = Object.assign({ mode: '2', level: 'medium', partner: 'medium', deck: 'schnaps', speed: 'normal', sound: 'on', hold: 'pause', count: 'game', talk: 'lively', last: 'auto', rules: {}, motion: 'lively', buzz: 'on', table: 'cloth', faces: 'on' }, load(OPTIONS));
   // Extra rules, each switched on in the menu. Only Schneider applies to both games.
   const EXTRAS = ['schneider', 'zehner', 'farben', 'herren', 'kontraSchnapser', 'kontraBauern', 'asBettler', 'subkontra', 'claimAsIf'];
   // Clear what a removed feature (online AI opponents) may have saved here, API keys included.
@@ -342,6 +343,7 @@
     last = at;
     renderBar(v);
     renderPlates(v, m);
+    renderFaces(v, m);
     renderPeek(v, at, m);
     renderMine(v, at, m);
     renderLeft(v, at, m);
@@ -350,12 +352,19 @@
   }
   const H = (m) => m.H - m.ch - 24 - Math.max(50, $('actions').offsetHeight || 0);
 
+  // A side's score warms up on its way to 66. Not while you count for yourself, nor in games that are not about points.
+  const about66 = (v) => !v.manual && v.phase !== 'over' && ['normal', 'schnapser', 'kontraSchnapser'].includes(v.contract.type);
+  const near = (v, t) => (!about66(v) || v.points[t] < 50 ? '' : v.points[t] < 58 ? 'warm' : v.points[t] < 62 ? 'hot' : 'burning');
+  // With both sides close, a few heartbeats before the next trick.
+  function heart() {
+    if (about66(s) && s.phase === 'play' && Math.min(s.points[0], s.points[1]) >= 50 && Math.max(s.points[0], s.points[1]) >= 58) sound('heart');
+  }
   function renderBar(v) {
     const block = (t) => {
       const pend = v.pending[t] ? ` (+${v.pending[t]})` : '';
       const won = v.tricks[t] + (v.n === 4 ? v.tricks[t + 2] : 0);
       const tally = v.manual && v.phase !== 'over' ? `${won} ${won === 1 ? 'trick' : 'tricks'}` : `${v.points[t]}${pend} of 66`;
-      const info = `<div><span>${esc(sides()[t])}</span><small>${tally}</small></div>`;
+      const info = `<div><span>${esc(sides()[t])}</span><small class="${near(v, t)}">${tally}</small></div>`;
       const score = `<strong>${match.score[t]}</strong>`;
       return t === 0 ? score + info : info + score;
     };
@@ -402,11 +411,48 @@
       const el = document.createElement('div');
       const spot = p === 0 ? (m.wide ? '' : ' left') : match.n === 4 && p !== 2 ? ' side-seat' : '';
       el.className = `plate${live && p && v.turn === p ? ' turn' : ''}${spot}`;
+      el.dataset.p = p;
       el.style.left = `${x}px`;
       el.style.top = `${y}px`;
       el.innerHTML = `<span>${esc(names()[p])}${isYou(p) ? '' : tag(p)}</span>${called ? `<span class="calls">${called}</span>` : ''}`;
       $('plates').append(el);
     }
+  }
+  // Faces: opposite, to the left of the hand; at the sides, above the name, or beside it on a short screen.
+  function renderFaces(v, m) {
+    if (opts.faces !== 'on' || lesson) { Faces.place([]); return; }
+    const list = [];
+    for (let p = 1; p < match.n; p++) {
+      const x = net && net.info ? net.info.seats[(p + (net.seat || 0)) % net.info.n] : null;
+      const f = x && x.human ? { p, letter: Array.from(names()[p])[0].toUpperCase() } : { p, who: match.n === 2 ? 0 : p - 1 };
+      if (match.n === 2 || p === 2) {
+        const n = Math.max(1, v.hands[p].length);
+        const open = v.phase === 'over';
+        const hand = m.W / 2 - m.cw * m.far * ((n - 1) / 2 * (open ? 0.85 : 0.55) + 0.56);
+        f.d = Math.max(44, Math.min(m.ch * m.far * 0.96, match.n === 4 && m.wide && m.W < 1000 ? 68 : 104, hand - 14)); // on a tablet a trick pile is near
+        f.x = Math.max(f.d / 2 + 6, hand - 8 - f.d / 2);
+        f.y = m.top + Math.max(m.ch * m.far, f.d) / 2 + 2;
+      } else {
+        const plate = $('plates').querySelector(`.plate[data-p="${p}"]`);
+        const [px, py] = seat(p, m);
+        const top = py + 14 - (plate ? plate.offsetHeight : 28);
+        const first = p === 1 && !m.wide && v.taken.some((t) => G.team(t.w) === 1); // on a phone their tricks lie above him
+        const room = top - 4 - (first ? m.under - m.ch * 0.1 + m.cw * 0.26 + 34 : m.top + 4);
+        f.d = Math.min(m.cw * 0.7, 92);
+        if (room >= 46) { f.d = Math.min(f.d, room); f.x = px; f.y = top - 5 - f.d / 2; }
+        else { // no room above
+          f.d = 42;
+          f.x = p === 1 ? px + (plate ? plate.offsetWidth : 60) / 2 + 24 : px - (plate ? plate.offsetWidth : 60) / 2 - 24;
+          f.y = py - 20;
+        }
+      }
+      list.push(f);
+    }
+    Faces.place(list);
+  }
+  // Everybody at the table but you, by the side they are on.
+  function feel(team, ours, theirs) {
+    for (let p = 1; p < match.n; p++) { const m = G.team(p) === team ? ours : theirs; if (m) Faces.mood(p, m); }
   }
   // You may always look again at the first trick the other side won.
   const firstLost = (v) => v.taken.find((t) => G.team(t.w) === 1);
@@ -564,6 +610,15 @@
       say.style.left = side ? (p === 1 ? `${m.edge + 8}px` : 'auto') : `${x}px`;
       say.style.right = side && p === 3 ? `${m.edge + 8}px` : 'auto';
       say.style.top = `${side ? y - (called ? 46 : 20) : m.top + m.ch * m.far * 0.5}px`;
+      say.style.maxWidth = '';
+      const face = Faces.box(p);
+      if (face && side) say.style.top = `${Math.min(y - (called ? 46 : 20), face.y - face.d / 2 - 6)}px`;
+      else if (face) { // to the right of the face, over the hidden cards
+        const left = face.x + face.d / 2 + 11;
+        say.className = 'on face-on';
+        say.style.left = `${left}px`;
+        say.style.maxWidth = `${Math.min(330, m.W - left - 10)}px`;
+      }
       talkTimer = setTimeout(() => { say.className = ''; speaker = -1; if (then) talkTimer = setTimeout(then, 300); }, length(text));
     };
     talkTimer = setTimeout(() => speak(it, it.reply && (() => speak(it.reply))), delay);
@@ -692,6 +747,7 @@
       ask('');
       await wait(60);
       if (me !== run) return undefined;
+      if (G.legalMoves(s).length > 1 && Math.random() < 0.6) Faces.mood(s.turn, 'think');
       const level = opts[SEATS[s.turn]];
       const began = performance.now();
       const move = lesson ? scripted() : AI.choose(s, level);
@@ -745,6 +801,8 @@
     const trumped = G.suit(w.c) === s.trump && G.suit(s.trick[0].c) !== s.trump;
     cards[w.c].classList.add('won');
     acting = Motion.won(w.c);
+    const worth = s.trick.reduce((a, t) => a + G.points(t.c), 0);
+    if (worth >= 10) feel(G.team(w.p), trumped || worth >= 14 ? 'happy' : null, 'grumble');
     // A card that already led is lifted and slapped down once more; one that has just landed has done it.
     if (s.trick[s.trick.length - 1].c !== w.c && showy()) {
       const a = last[w.c];
@@ -790,6 +848,8 @@
     const from = move.t === 'play' ? last[move.c] : null;
     const force = move.t === 'play' ? weight(before, move.c) : 0;
     render(s, { delays, put: pair ? pair.put : {}, force: force && showy() ? { [move.c]: force } : {} });
+    if (married) feel(G.team(before.turn), 'happy', 'grumble');
+    else if (move.t === 'close') feel(G.team(before.turn), 'happy', 'think');
     if (move.t === 'play') {
       Motion.played(move.c);
       landing(me, move.c, from, pair ? 0.3 : force, before.turn);
@@ -882,6 +942,7 @@
       render();
       off();
       await wait(480);
+      heart();
       return;
     }
     // Show the trick going away first, then the winner's draw, then the loser's.
@@ -902,6 +963,7 @@
       await wait(380);
     }
     await wait(160);
+    heart();
   }
 
   // ---- asking you ----
@@ -1307,6 +1369,7 @@
     const done = match.score[r.winner] >= G.TARGET[match.n];
     const who = sides()[r.winner];
     const wins = match.n === 4 || ours ? 'win' : 'wins';
+    feel(r.winner, 'happy', 'grumble');
     const text = ['points', 'marriage'].includes(r.reason) ? '66!' : r.reason === 'made' ? `${LABEL[s.contract.type]}!` : '';
     const score = document.querySelector(r.winner ? '#them strong' : '#us strong');
     if (score && showy()) score.animate([{ scale: 1 }, { scale: 1.6, color: '#efbd45' }, { scale: 1 }], { duration: 600, delay: 250 });
@@ -1387,6 +1450,15 @@
     newDeal();
   }
 
+  // ---- the table ----
+  function layTable() {
+    document.body.dataset.table = opts.table;
+    const edge = opts.table === 'cloth' ? '#16305a' : '#23120a';
+    document.querySelector('meta[name="theme-color"]').content = edge;
+    const app = window.SchnapsenApp;
+    if (app && app.tint) app.tint(edge); // round the page, on Android
+  }
+
   // ---- menu ----
 
   let leaving = false;
@@ -1429,6 +1501,9 @@
     if (e.target.name === 'count' && net) net.send({ t: 'count', on: opts.count === 'own' });
     if (e.target.name === 'motion') Motion.stop();
     if (e.target.name === 'buzz') buzz(18);
+    if (e.target.name === 'table') layTable();
+    if (e.target.name === 'faces' && s) render();
+    if (e.target.name === 'motion') Faces.stop();
     if (['motion', 'deck'].includes(e.target.name)) Motion.ready();
     if (e.target.name === 'talk') { hush(); quietUntil = 0; }
     refreshMenu();
@@ -1646,6 +1721,7 @@
     } else {
       waiting = false;
       render();
+      if (s.turn) Faces.mood(s.turn, 'think');
       showWait();
     }
   }
@@ -1876,6 +1952,8 @@
   // ---- start up ----
 
   Moments.init({ table: $('table'), calm: () => calm.matches });
+  Faces.init({ host: $('plates'), moves: () => opts.motion });
+  layTable();
   dressCards();
   $('bar').hidden = true;
   const showBar = new MutationObserver(() => { $('bar').hidden = !s; });

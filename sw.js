@@ -2,13 +2,14 @@
 // come from here first. A new version is fetched as a whole when this file changes, so raise CACHE
 // with every change to the game (publish-schnapsen.ps1 checks). On this PC the newest files always
 // come first, so edits show up on a normal reload.
-const CACHE = 'schnapsen-32';
+const CACHE = 'schnapsen-33';
 // The films of the picture cards are big, so each is saved the first time it is fetched, and kept when
 // the rest of the game changes. Raise ACTS when the films themselves change.
 const ACTS = 'schnapsen-acts-2';
 const LOCAL = ['127.0.0.1', 'localhost'].includes(self.location.hostname);
-const FILES = ['./', 'index.html', 'styles.css', 'engine.js', 'ai.js', 'cards.js', 'talk.js', 'learn.js', 'net.js', 'motion.js', 'sound.js', 'moments.js', 'ui.js', 'manifest.json',
+const FILES = ['./', 'index.html', 'styles.css', 'engine.js', 'ai.js', 'cards.js', 'talk.js', 'learn.js', 'net.js', 'motion.js', 'sound.js', 'moments.js', 'faces.js', 'ui.js', 'manifest.json',
   'sounds/riffle.wav', 'sounds/bridge.wav', 'sounds/cards.wav',
+  'faces/poldi.webp', 'faces/resi.webp', 'faces/ferdl.webp', 'table/wood.webp', 'table/felt.webp',
   'icons/icon-192.png', 'icons/icon-512.png',
   ...['back', ...Array(20).keys()].flatMap((n) => [`cards/${n}.webp`, `cards/s${n}.webp`, `cards/t${n}.webp`])];
 
