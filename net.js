@@ -8,6 +8,9 @@
   'use strict';
   const G = window.Schnapsen;
   const HIDDEN = -1;
+  // The version of the messages to and from the server (see schnapsen-server/src/room.js). A copy
+  // of the game that is too old for the server is told so.
+  const PROTOCOL = 2;
   const STORE = 'schnapsen.online.v1'; // { name, tokens: { CODE: token } }
 
   // Where the table server is: on Cloudflare. While testing on this PC, the local one (port 8787,
@@ -198,7 +201,7 @@
         tries = 0;
         handlers.status('');
         const now = load();
-        self.send({ t: 'hello', name: now.name || 'Player', token: (now.tokens || {})[code] });
+        self.send({ t: 'hello', name: now.name || 'Player', token: (now.tokens || {})[code], v: PROTOCOL });
       };
       ws.onmessage = (e) => {
         let msg;
@@ -219,6 +222,7 @@
           me = msg.seat;
           handlers.state(msg);
         } else if (msg.t === 'react') handlers.react(msg);
+        else if (msg.t === 'old') { self.close(); handlers.old(); }
         else if (msg.t === 'error') handlers.error(msg.why);
       };
       ws.onclose = () => {

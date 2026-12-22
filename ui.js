@@ -1624,11 +1624,24 @@
       state: onState,
       error: onError,
       react: onReact,
+      old: onOld,
       status: (text) => { $('on-status').textContent = text; if (text && s) ask(text); },
     });
     $('on-status').textContent = '';
     history.replaceState(null, '', `#join=${code}`);
     renderLobby();
+  }
+
+  // This copy of the game is too old for the table server.
+  function onOld() {
+    const { code } = net;
+    leaveOnline();
+    if ($('result').open) $('result').close();
+    showOnline();
+    $('on-code').value = code;
+    $('on-status').textContent = window.SchnapsenApp
+      ? 'This app is too old to play online. Get the newest version from whoever shared it with you.'
+      : 'This page is out of date. Reload it to play online.';
   }
 
   function leaveOnline() {
