@@ -1,7 +1,8 @@
-// Three linen decks: pictures in cards/, drawn by the code in mockups/ (figure.js and decks.js).
-//   'schnaps'   Schnapskarten Franzoesisch, letters B D K, Alpine scenes, green back
-//   'standard'  international deck, letters J Q K, red back; its files start with s
-//   'doppel'    Doppeldeutsche, German suits, letters U O K, seasons on the aces, teal back; files start with t
+// Three decks: pictures in cards/, made by the code in mockups/photoreal/ (figure.js, stage.js, alps.js, acts.js).
+// Picture cards also have a short film of the same name (.webm), shown by motion.js.
+//   'schnaps'   Schnapskarten Franzoesisch, letters B D K, living portraits before the Alps
+//   'standard'  international deck, letters J Q K, gold and enamel; its files start with s
+//   'doppel'    Doppeldeutsche, German suits, letters U O K, carved wood, seasons on the aces; files start with t
 (function () {
   'use strict';
   // Suit shapes for the score bar and buttons, in a box from -50 to 50.
@@ -23,6 +24,8 @@
   const PRE = { standard: 's', doppel: 't' };
   const image = (name) => `<img src="cards/${name}.webp" alt="" draggable="false" decoding="sync">`;
   window.SchnapsenCards = {
+    // The film of a card, or null. The Doppeldeutsche aces are people too: the four seasons.
+    film: (c, deck) => (c % 5 < 3 || (deck === 'doppel' && c % 5 === 4) ? `cards/${PRE[deck] || ''}${c}.webm` : null),
     face: (c, deck) => image((PRE[deck] || '') + c),
     back: (deck) => image((PRE[deck] || '') + 'back'),
     pip: (s, size = 20, deck) => `<svg viewBox="-52 -52 104 104" width="${size}" height="${size}" aria-hidden="true">${deck === 'doppel' ? GERMAN[s] : `<path d="${PIP[s]}" fill="currentColor"/>`}</svg>`,

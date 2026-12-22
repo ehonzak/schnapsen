@@ -7,6 +7,7 @@
   const Talk = window.SchnapsenTalk;
   const LESSONS = window.SchnapsenLessons;
   const Net = window.SchnapsenNet;
+  const Motion = window.SchnapsenMotion;
   const $ = (id) => document.getElementById(id);
   const OPTIONS = 'schnapsen.options.v1';
   const MATCH = 'schnapsen.match.v1';
@@ -15,7 +16,7 @@
   const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const store = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* play on unsaved */ } };
 
-  const opts = Object.assign({ mode: '2', level: 'medium', partner: 'medium', deck: 'schnaps', speed: 'normal', sound: 'on', hold: 'pause', count: 'game', talk: 'lively', last: 'auto', rules: {} }, load(OPTIONS));
+  const opts = Object.assign({ mode: '2', level: 'medium', partner: 'medium', deck: 'schnaps', speed: 'normal', sound: 'on', hold: 'pause', count: 'game', talk: 'lively', last: 'auto', rules: {}, motion: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : 'lively' }, load(OPTIONS));
   // Extra rules, each switched on in the menu. Only Schneider applies to both games.
   const EXTRAS = ['schneider', 'zehner', 'farben', 'herren', 'kontraSchnapser', 'kontraBauern', 'asBettler', 'subkontra', 'claimAsIf'];
   // Clear what a removed feature (online AI opponents) may have saved here, API keys included.
@@ -131,11 +132,21 @@
     return el;
   });
   function dressCards() {
+    Motion.change();
     cards.forEach((el, c) => {
       el.querySelector('.front').innerHTML = Art.face(c, opts.deck);
       el.querySelector('.back').innerHTML = Art.back(opts.deck);
     });
   }
+
+  Motion.init({
+    cards,
+    file: (c) => Art.film(c, opts.deck),
+    mode: () => opts.motion,
+    // Only cards you hold yourself, and only while you are looking at the table.
+    idle: () => (current && !drag && !document.querySelector('dialog[open]') && ['play', 'settle', 'kontra', 'bid'].includes(current.phase)
+      ? current.hands[0].filter((c) => cards[c].classList.contains('up') && !cards[c].classList.contains('cannot')) : []),
+  });
 
   // Sizes for the current window, worked out from the space that is left.
   function measure() {
@@ -599,6 +610,7 @@
 
   // given: online, the deal as the server sent it (turned round and filled in).
   async function newDeal(given) {
+    Motion.ready();
     const me = ++run;
     if (release) release();
     hush();
@@ -675,7 +687,7 @@
       if (s.phase === 'settle') {
         const won = showWinner();
         chat(() => Talk.trick(s, named, mood(), opts.poldi, capBefore), 350);
-        await hold(opts.hold === 'tap' ? 0 : 2600);
+        await hold(opts.hold === 'tap' ? 0 : acting ? 4000 : 2600);
         won.classList.remove('won');
         if (me !== run) return undefined;
         ask('');
@@ -740,10 +752,12 @@
   });
 
   // Ring the winning card and say whose it is, and whether a trump did it.
+  let acting = false; // the winning card is a picture that moves: the trick stays a little longer
   function showWinner() {
     const w = G.best(s.trick, s.trump, G.tenHigh(s));
     const trumped = G.suit(w.c) === s.trump && G.suit(s.trick[0].c) !== s.trump;
     cards[w.c].classList.add('won');
+    acting = Motion.won(w.c);
     ask(`${names()[w.p]} ${isYou(w.p) ? 'take' : 'takes'} the trick${trumped ? ` with a trump (${suitName(s.trump).toLowerCase()})` : ''}`,
       opts.hold === 'tap' ? [{ label: 'Continue', main: true, run: () => {} }] : []);
     return cards[w.c];
@@ -780,6 +794,7 @@
     } else if (move.t === 'play') sound('play');
     else if (move.t === 'exchange' || move.t === 'close') sound('draw');
     render(s, { delays });
+    if (move.t === 'play') Motion.played(move.c);
     const quietPass = move.t === 'pass' && before.phase === 'kontra';
     said.forEach((e) => bubble(e.p, SAY[e.say](e)));
     if (s.phase !== 'over') chat(() => Talk.moved(before, s, move, named, mood()), said.length ? 1800 : 100);
@@ -792,6 +807,7 @@
   }
 
   async function settleTrick(me, next) {
+    Motion.stop();
     const before = G.clone(s);
     if (next) { s = next; match.s = s; } else G.apply(s, { t: 'settle' });
     save();
@@ -1322,6 +1338,8 @@
     else if (e.target.name === 'mode') hostSetup({ n: Number(opts.mode) });
     else if (SEATS.includes(e.target.name)) hostSetup({ level: true });
     if (e.target.name === 'count' && net) net.send({ t: 'count', on: opts.count === 'own' });
+    if (e.target.name === 'motion') Motion.stop();
+    if (['motion', 'deck'].includes(e.target.name)) Motion.ready();
     if (e.target.name === 'talk') { hush(); quietUntil = 0; }
     refreshMenu();
   });
@@ -1524,7 +1542,7 @@
     if (s.phase === 'settle') {
       const won = showWinner();
       chat(() => Talk.trick(s, named, mood(), whoTalks(), capBefore), 350);
-      await hold(opts.hold === 'tap' ? 0 : 1600);
+      await hold(opts.hold === 'tap' ? 0 : acting ? 2600 : 1600);
       won.classList.remove('won');
       ask('');
     } else if (s.phase === 'over') {
@@ -1778,6 +1796,7 @@
     s = match.s;
     last = places(s);
     render(s, { still: true });
+    Motion.ready();
     turns(++run);
   } else {
     cards.forEach((el) => { el.style.transform = 'translate(-300px, -300px)'; });
