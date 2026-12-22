@@ -16,7 +16,7 @@
   const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const store = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* play on unsaved */ } };
 
-  const opts = Object.assign({ mode: '2', level: 'medium', partner: 'medium', deck: 'schnaps', speed: 'normal', sound: 'on', hold: 'pause', count: 'game', talk: 'lively', last: 'auto', rules: {}, motion: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : 'lively' }, load(OPTIONS));
+  const opts = Object.assign({ mode: '2', level: 'medium', partner: 'medium', deck: 'schnaps', speed: 'normal', sound: 'on', hold: 'pause', count: 'game', talk: 'lively', last: 'auto', rules: {}, motion: 'lively' }, load(OPTIONS));
   // Extra rules, each switched on in the menu. Only Schneider applies to both games.
   const EXTRAS = ['schneider', 'zehner', 'farben', 'herren', 'kontraSchnapser', 'kontraBauern', 'asBettler', 'subkontra', 'claimAsIf'];
   // Clear what a removed feature (online AI opponents) may have saved here, API keys included.
@@ -1318,6 +1318,7 @@
     if (!$('menu').open) $('menu').showModal();
   }
   function refreshMenu() {
+    $('motion-note').hidden = !calm.matches || opts.motion === 'off';
     document.querySelectorAll('.four').forEach((el) => { el.hidden = opts.mode !== '4'; });
     document.querySelectorAll('.two-only').forEach((el) => { el.hidden = opts.mode === '4'; });
     const used = EXTRAS.filter((k) => opts.rules[k] && (opts.mode === '4' || k === 'schneider')).length;
