@@ -1,12 +1,21 @@
-// Offline copy. While the server is reachable you always get the newest files, so edits show
-// up on a normal reload; the cache is only used when it is not.
-const CACHE = 'schnapsen-20';
+// The saved copy of the game, for playing offline and for opening at once on a weak signal: files
+// come from here first. A new version is fetched as a whole when this file changes, so raise CACHE
+// with every change to the game (publish-schnapsen.ps1 checks). On this PC the newest files always
+// come first, so edits show up on a normal reload.
+const CACHE = 'schnapsen-21';
+const LOCAL = ['127.0.0.1', 'localhost'].includes(self.location.hostname);
 const FILES = ['./', 'index.html', 'styles.css', 'engine.js', 'ai.js', 'cards.js', 'talk.js', 'learn.js', 'net.js', 'ui.js', 'manifest.json',
   'icons/icon-192.png', 'icons/icon-512.png',
   ...['back', ...Array(20).keys()].flatMap((n) => [`cards/${n}.webp`, `cards/s${n}.webp`, `cards/t${n}.webp`])];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // The version in the address gets past older copies kept along the way.
+  const get = async (c, f) => {
+    const res = await fetch(`${f}?v=${CACHE}`, { cache: 'reload' });
+    if (!res.ok) throw new Error(`${f}: ${res.status}`);
+    await c.put(f, res);
+  };
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => get(c, f)))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
@@ -14,10 +23,9 @@ self.addEventListener('activate', (e) => {
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((res) => {
-    const copy = res.clone();
-    if (res.ok) caches.open(CACHE).then((c) => c.put(e.request, copy));
-    return res;
-  }).catch(() => caches.match(e.request, { ignoreSearch: true })));
+  // Only the game's own files: the table server is always asked directly.
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
+  const saved = () => caches.open(CACHE).then((c) => c.match(e.request, { ignoreSearch: true }));
+  e.respondWith(LOCAL ? fetch(e.request, { cache: 'no-cache' }).catch(saved)
+    : saved().then((res) => res || fetch(e.request)));
 });

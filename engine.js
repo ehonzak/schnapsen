@@ -65,7 +65,7 @@
       contract: { type: 'normal', by: lead }, passed: [], mult: 1, asked: [],
       known: Array.from({ length: n }, () => []),              // cards everyone knows they hold
       cap: Array.from({ length: n }, () => [4, 4, 4, 4]),      // highest rank they can still hold
-      manual: false,        // true: player 0 counts and must declare 66
+      manual: false,        // true: player 0 counts and must declare 66 (online: a list, one per player)
       result: null,
     };
     const give = (count) => {
@@ -146,9 +146,11 @@
     s.n === 2 && onLead(s, p) && !s.closed && s.talon.length >= 2 && s.hands[p].includes(s.trump * 5 + J);
   const canClose = (s, p) => s.n === 2 && onLead(s, p) && !s.closed && s.talon.length >= 2;
 
+  // Does this player count for themselves?
+  const counts = (s, p) => (Array.isArray(s.manual) ? !!s.manual[p] : !!s.manual && p === 0);
+  const sideTricks = (s, t) => s.tricks[t] + (s.n === 4 ? s.tricks[t + 2] : 0);
   // When you count for yourself you may declare 66 while on lead, once your side has a trick.
-  const canDeclare = (s, p) => !!s.manual && p === 0 && s.contract.type === 'normal' && onLead(s, p)
-    && s.tricks[0] + (s.n === 4 ? s.tricks[2] : 0) > 0;
+  const canDeclare = (s, p) => counts(s, p) && s.contract.type === 'normal' && onLead(s, p) && sideTricks(s, team(p)) > 0;
 
   function bidsFor(s, p) {
     const now = CONTRACTS[s.contract.type].order;
@@ -259,7 +261,7 @@
         play(s, p, m.c, said, m);
         break;
       case 'declare':
-        claim(s, 'points');
+        claim(s, p, 'points');
         break;
       case 'settle':
         settle(s);
@@ -315,8 +317,8 @@
       if (s.tricks[t] || (s.n === 4 && s.tricks[t + 2])) s.points[t] += worth;
       else s.pending[t] += worth; // counts once this side has a trick
       said.push({ p, say: 'marriage', worth });
-      if (s.manual && p === 0 && s.contract.type === 'normal') {
-        if (declare) return claim(s, 'marriage');
+      if (counts(s, p) && s.contract.type === 'normal') {
+        if (declare) return claim(s, p, 'marriage');
       } else if (s.points[t] >= 66) return finish(s, t, 'marriage');
     }
     if (s.trick.length === trickSize(s)) s.phase = 'settle';
@@ -357,7 +359,7 @@
 
     if (s.contract.type !== 'normal') return settleContract(s, w);
     // Counting for yourself, you have to notice it, except after the very last trick.
-    if (s.points[t] >= 66 && !(s.manual && w === 0 && s.hands[0].length)) return finish(s, t, 'points');
+    if (s.points[t] >= 66 && !(counts(s, w) && s.hands[w].length)) return finish(s, t, 'points');
     if (s.n === 2 && !s.closed && s.talon.length) {
       s.hands[w].push(s.talon.pop());
       const last = s.talon.pop();
@@ -387,13 +389,15 @@
     return done === 5 ? finish(s, mine, 'contract') : undefined;
   }
 
-  // Player 0 says they have 66. If they are short, the other side wins.
-  function claim(s, why) {
-    if (s.points[0] >= 66) return finish(s, 0, why);
-    return finish(s, 1, 'false');
+  // Player p says they have 66. If they are short, the other side wins.
+  function claim(s, p, why) {
+    const t = team(p);
+    if (s.points[t] >= 66) return finish(s, t, why);
+    return finish(s, 1 - t, 'false', p);
   }
 
-  function finish(s, winner, why) {
+  // by: who declared 66 without having it.
+  function finish(s, winner, why, by = null) {
     const loser = 1 - winner;
     const loserTricks = s.tricks[loser] + (s.n === 4 ? s.tricks[loser + 2] : 0);
     let value;
@@ -407,17 +411,17 @@
       reason = winner === s.closer || why === 'false' ? why : 'closed';
     } else if (why === 'false' && s.n === 4 && on(s, 'claimAsIf')) {
       // House rule (pagat.com): the others score what the claim would have been worth.
-      value = !(s.tricks[1] + s.tricks[3]) ? 3 : s.points[1] < 33 ? 2 : 1;
-    } else if (why === 'false') value = s.tricks[1] + (s.n === 4 ? s.tricks[3] : 0) ? 2 : 3;
+      value = !sideTricks(s, winner) ? 3 : s.points[winner] < 33 ? 2 : 1;
+    } else if (why === 'false') value = sideTricks(s, winner) ? 2 : 3;
     else if (why === 'last') value = 1;
     else value = !loserTricks ? 3 : s.points[loser] < 33 ? 2 : 1;
     s.phase = 'over';
-    s.result = { winner, value: value * s.mult, reason, loserTricks };
+    s.result = { winner, value: value * s.mult, reason, loserTricks, by };
   }
 
   window.Schnapsen = {
     SUITS, CONTRACTS, TARGET, NO_TRUMP, J, Q, K, TEN, ACE,
     suit, rank, points, team, deal, clone, strict, sitsOut, best, beats, legalCards, legalMoves, tenHigh, power, firstLead,
-    marriageMate, canExchange, canClose, canDeclare, bidsFor, apply,
+    marriageMate, canExchange, canClose, canDeclare, counts, bidsFor, apply,
   };
 })();

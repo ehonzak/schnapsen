@@ -15,7 +15,7 @@
   const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const store = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* play on unsaved */ } };
 
-  const opts = Object.assign({ mode: '2', level: 'medium', partner: 'medium', deck: 'schnaps', speed: 'normal', sound: 'on', hold: 'pause', count: 'game', talk: 'lively', rules: {} }, load(OPTIONS));
+  const opts = Object.assign({ mode: '2', level: 'medium', partner: 'medium', deck: 'schnaps', speed: 'normal', sound: 'on', hold: 'pause', count: 'game', talk: 'lively', last: 'auto', rules: {} }, load(OPTIONS));
   // Extra rules, each switched on in the menu. Only Schneider applies to both games.
   const EXTRAS = ['schneider', 'zehner', 'farben', 'herren', 'kontraSchnapser', 'kontraBauern', 'asBettler', 'subkontra', 'claimAsIf'];
   // Clear what a removed feature (online AI opponents) may have saved here, API keys included.
@@ -38,6 +38,9 @@
   const pace = () => (opts.speed === 'fast' ? 0.5 : 1);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms * pace()));
   const COMPUTER = ['You', 'Poldi', 'Resi', 'Ferdl'];
+  // At an online table without a seat of your own: you see it from seat 0, but that is not you.
+  const watching = () => !!(net && net.info && net.seat === null);
+  const isYou = (p) => p === 0 && !watching();
   // Online, the others are called by their names, and computer seats keep the usual ones.
   function names() {
     if (!net || !net.info) return match.n === 2 ? COMPUTER.slice(0, 2) : COMPUTER;
@@ -45,14 +48,14 @@
     const me = net.seat === null ? 0 : net.seat;
     return Array.from({ length: n }, (_, i) => {
       const x = seats[(i + me) % n];
-      return i === 0 ? 'You' : x.human ? x.name : COMPUTER[n === 2 ? 1 : i];
+      return isYou(i) ? 'You' : x.human ? x.name : i === 0 ? 'Computer' : COMPUTER[n === 2 ? 1 : i];
     });
   }
   // Names come from other people's phones: as text only, never as part of the page.
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   function sides() {
     const who = names();
-    return who.length === 2 ? who : [`You & ${who[2]}`, `${who[1]} & ${who[3]}`];
+    return who.length === 2 ? who : [`${who[0]} & ${who[2]}`, `${who[1]} & ${who[3]}`];
   }
   const LABEL = {
     normal: 'Normal game', bettler: 'Bettler', asBettler: 'As-Bettler', schnapser: 'Schnapser', gang: 'Gang', zehner: 'Zehner-Gang',
@@ -168,7 +171,7 @@
         const shown = reveal.has(c);
         if (p === 0) {
           const gap = handGap(n, m);
-          at[c] = { x: W / 2 + k * gap, y: H - ch / 2 - 14 + k * k * ch * 0.009 - (shown ? ch * 0.16 : c === fresh ? ch * 0.11 : 0), rot: k * 2, size: 1, up: true, z: 60 + i };
+          at[c] = { x: W / 2 + k * gap, y: H - ch / 2 - 14 + k * k * ch * 0.009 - (shown ? ch * 0.16 : c === fresh ? ch * 0.11 : 0), rot: k * 2, size: 1, up: !watching() || open || shown, z: 60 + i };
         } else if (!four || p === 2) {
           at[c] = { x: W / 2 + k * cw * m.far * (open ? 0.85 : 0.55), y: m.top + ch * m.far / 2 + (shown ? 10 : 0), rot: -k * 3, size: m.far, up: open || shown, z: 20 + i };
         } else {
@@ -411,21 +414,21 @@
       // Twenties and forties stay beside the name until the next deal.
       const called = (v.marriages || []).filter((x) => x.p === p).map((x) =>
         `<span class="called ${x.suit % 2 ? '' : 'r'}" role="img" aria-label="${x.worth} in ${suitName(x.suit).toLowerCase()}">${x.worth}${Art.pip(x.suit, german() ? 17 : 13, opts.deck)}</span>`).join('');
-      if (p === 0 && !called) continue; // your own name only appears to carry these
+      if (isYou(p) && !called) continue; // your own name only appears to carry these
       const [x, y] = p ? seat(p, m) : [m.wide ? m.W / 2 - m.cw * 3.2 : 8, m.over - m.ch * 0.06];
       const el = document.createElement('div');
       const spot = p === 0 ? (m.wide ? '' : ' left') : match.n === 4 && p !== 2 ? ' side-seat' : '';
       el.className = `plate${live && p && v.turn === p ? ' turn' : ''}${spot}`;
       el.style.left = `${x}px`;
       el.style.top = `${y}px`;
-      el.innerHTML = `<span>${esc(names()[p])}${p ? tag(p) : ''}</span>${called ? `<span class="calls">${called}</span>` : ''}`;
+      el.innerHTML = `<span>${esc(names()[p])}${isYou(p) ? '' : tag(p)}</span>${called ? `<span class="calls">${called}</span>` : ''}`;
       $('plates').append(el);
     }
   }
   // You may always look again at the first trick the other side won.
   const firstLost = (v) => v.taken.find((t) => G.team(t.w) === 1);
   function renderPeek(v, at, m) {
-    const t = firstLost(v);
+    const t = !watching() && firstLost(v);
     $('peek').hidden = !t;
     if (!t) return;
     const a = at[t.cards[0]];
@@ -435,7 +438,7 @@
   }
   // Your own side's won tricks can be looked at any time during the deal.
   function renderMine(v, at, m) {
-    const t = v.phase !== 'over' && v.taken.find((x) => G.team(x.w) === 0);
+    const t = !watching() && v.phase !== 'over' && v.taken.find((x) => G.team(x.w) === 0);
     const can = v === s && can66();
     $('mine').hidden = !t;
     $('mine').classList.toggle('can66', can);
@@ -552,8 +555,15 @@
     say.className = '';
     speaker = -1;
   }
+  // Online, the seats held by people do not talk, and Poldi's level is that of the seat to your left.
+  function whoTalks() {
+    const at = (p) => net.info.seats[(p + (net.seat || 0)) % net.info.n];
+    Talk.people(net && net.info ? [1, 2, 3].filter((p) => p < net.info.n && at(p).human) : []);
+    return net && net.info ? at(1).level : opts.poldi;
+  }
   function chat(get, delay = 0) {
-    if (lesson || net || opts.talk === 'off' || performance.now() < quietUntil) return;
+    if (lesson || watching() || opts.talk === 'off' || performance.now() < quietUntil) return;
+    whoTalks();
     const it = get();
     if (!it) return;
     const length = (t) => 1500 + t.length * 50;
@@ -654,8 +664,8 @@
     render(s, { delays });
     await wait(order.length * 95 + 500);
     if (me !== run) return;
-    if (net) return; // the server's next message carries on
     chat(() => Talk.start(match, G.TARGET[match.n], mood()));
+    if (net) return; // the server's next message carries on
     turns(me);
   }
 
@@ -676,8 +686,7 @@
         waiting = true;
         render();
         askYou();
-        clearTimeout(slowTimer);
-        slowTimer = setTimeout(() => { if (me === run && waiting && !document.hidden && !document.querySelector('dialog[open]')) chat(() => Talk.slow(match.n)); }, 28000);
+        yourTurn(me);
         return undefined; // tapping carries on from here
       }
       render();
@@ -692,6 +701,16 @@
       await perform(move, me);
     }
     return undefined;
+  }
+
+  // Your turn has begun: a remark if you take long, and your very last card can go by itself (not
+  // while you could still declare 66).
+  function yourTurn(me) {
+    clearTimeout(slowTimer);
+    slowTimer = setTimeout(() => { if (me === run && waiting && !document.hidden && !document.querySelector('dialog[open]')) chat(() => Talk.slow(match.n)); }, 28000);
+    const lone = () => me === run && waiting && s.phase === 'play' && s.hands[0].length === 1;
+    if (opts.last !== 'auto' || lesson || !lone() || G.legalMoves(s).some((m) => m.t === 'declare')) return;
+    setTimeout(() => { if (lone() && !drag) act({ t: 'play', c: s.hands[0][0] }); }, 700 * pace());
   }
 
   // How long a player seems to think, in ms: no time over a forced card, longer over a close choice.
@@ -725,7 +744,7 @@
     const w = G.best(s.trick, s.trump, G.tenHigh(s));
     const trumped = G.suit(w.c) === s.trump && G.suit(s.trick[0].c) !== s.trump;
     cards[w.c].classList.add('won');
-    ask(`${names()[w.p]} ${w.p ? 'takes' : 'take'} the trick${trumped ? ` with a trump (${suitName(s.trump).toLowerCase()})` : ''}`,
+    ask(`${names()[w.p]} ${isYou(w.p) ? 'take' : 'takes'} the trick${trumped ? ` with a trump (${suitName(s.trump).toLowerCase()})` : ''}`,
       opts.hold === 'tap' ? [{ label: 'Continue', main: true, run: () => {} }] : []);
     return cards[w.c];
   }
@@ -855,6 +874,7 @@
 
   async function act(move) {
     if (!waiting) return;
+    clearTimeout(slowTimer);
     if (net) {
       // The server checks the move and sends it back to everyone, this table included.
       waiting = false;
@@ -868,7 +888,6 @@
     }
     if (lesson && !allowed(move)) { notYet(); return; }
     if (lesson && !lesson.def.steps[lesson.step].free) lesson.step++;
-    clearTimeout(slowTimer);
     waiting = false;
     choice = null;
     closing = false;
@@ -1213,7 +1232,7 @@
     const won = r.winner === 0;
     const target = G.TARGET[match.n];
     const done = match.score[r.winner] >= target;
-    const many = match.n === 4 || won;
+    const many = match.n === 4 || (won && !watching());
     const pts = `${r.value} ${r.value === 1 ? 'point' : 'points'}`;
     $('result-title').textContent = done ? `${side[r.winner]} ${many ? 'win' : 'wins'} the match!`
       : `${side[r.winner]} ${many ? 'win' : 'wins'} ${pts}`;
@@ -1227,8 +1246,8 @@
       marriage: `${s.points[r.winner]} points with a marriage. ${s.closed ? '' : under}`,
       last: missed ? `You had ${s.points[0]} points but did not declare 66.` : 'Nobody reached 66, so the last trick decides.',
       closed: missed && s.closer === 0 ? `You closed the pile and had ${s.points[0]} points, but did not declare 66.`
-        : `${s.closer === 0 ? 'You' : names()[s.closer || 0]} closed the pile but did not reach 66 first.`,
-      false: `You declared 66 with only ${s.points[0]} points.`,
+        : `${names()[s.closer || 0]} closed the pile but did not reach 66 first.`,
+      false: `${names()[r.by || 0]} declared 66 with only ${s.points[(r.by || 0) % 2]} points.`,
       made: `${by === 'You' ? 'Your' : `${by}'s`} ${what} succeeded.`,
       failed: `${by === 'You' ? 'Your' : `${by}'s`} ${what} failed.`,
     }[r.reason] + (s.mult > 1 ? ` Doubled ×${s.mult}.` : '')
@@ -1237,7 +1256,10 @@
       <tr><th>Card points</th><td>${s.points[0]}</td><td>${s.points[1]}</td></tr>
       <tr class="total"><th>Match, to ${target}</th><td>${match.score[0]}</td><td>${match.score[1]}</td></tr></tbody>`;
     // What the others have to say about it; kept, so it reads the same when you come back.
-    if (!match.word) match.word = net ? null : Talk.over(s, done);
+    if (!match.word && !watching()) {
+      whoTalks();
+      match.word = Talk.over(s, done);
+    }
     const word = opts.talk !== 'off' && match.word;
     $('result-word').hidden = !word;
     if (word) $('result-word').innerHTML = [word, word.reply].filter(Boolean).map((w) => `<b>${esc(names()[w.p])}:</b> ${w.text}`).join('<br>');
@@ -1245,7 +1267,7 @@
     const change = match.change;
     $('result-rating').hidden = typeof change !== 'number';
     if (typeof change === 'number') $('result-rating').innerHTML = `Your rating: <b>${record().rating}</b> (${change >= 0 ? '+' : '−'}${Math.abs(change)})`;
-    $('next-btn').textContent = done ? (net ? 'Back to the table' : 'New match') : 'Next deal';
+    $('next-btn').textContent = done ? (net ? 'Back to the table' : 'New match') : watching() ? 'Keep watching' : 'Next deal';
     $('result-deals').hidden = !net || !netDeals.length;
     if (net) $('result-deals').querySelector('ol').innerHTML = dealLines();
     $('first').close();
@@ -1276,6 +1298,7 @@
     $('resume-btn').hidden = !s || (match.scored && match.score.some((x) => x >= G.TARGET[match.n]));
     $('learn-btn').classList.toggle('gold', !learnt().length);
     refreshMenu();
+    if (!$('menu').open) $('settings').open = false; // tidy again each time
     if (!$('menu').open) $('menu').showModal();
   }
   function refreshMenu() {
@@ -1298,6 +1321,7 @@
     if (e.target.name === 'rule') hostSetup({ rule: [e.target.value, e.target.checked] });
     else if (e.target.name === 'mode') hostSetup({ n: Number(opts.mode) });
     else if (SEATS.includes(e.target.name)) hostSetup({ level: true });
+    if (e.target.name === 'count' && net) net.send({ t: 'count', on: opts.count === 'own' });
     if (e.target.name === 'talk') { hush(); quietUntil = 0; }
     refreshMenu();
   });
@@ -1339,7 +1363,7 @@
   $('next-btn').addEventListener('click', () => {
     $('result').close();
     if (net) { // the next deal starts once everyone at the table is ready
-      net.send({ t: 'next' });
+      if (!watching()) net.send({ t: 'next' });
       ask(waitingText());
       return;
     }
@@ -1378,7 +1402,7 @@
       const left = m ? net.info.seats.filter((x, i) => x.human && x.online && i !== net.seat && !m.ready.includes(i)).length : 0;
       return left ? `Waiting for ${left === 1 ? 'one more player' : `${left} players`}…` : '';
     }
-    if (!s || !['trump', 'bid', 'kontra', 'play'].includes(s.phase) || s.turn === 0) return '';
+    if (!s || !['trump', 'bid', 'kontra', 'play'].includes(s.phase) || isYou(s.turn)) return '';
     const who = names()[s.turn];
     const x = net.info.seats[(s.turn + net.seat) % s.n];
     return x.human && x.online && !x.away ? `${who} to play…` : '';
@@ -1472,6 +1496,7 @@
     if (!match || !match.online || match.n !== view.n) {
       match = { n: view.n, score: [0, 0], dealer: 0, scored: true, s: null, order: null, online: true };
     }
+    if (!move) match.word = null;
     // A new deal, or arriving at the table, brings you to the cards.
     if (!move || move.t === 'deal' || !s) ['menu', 'online', 'result'].forEach((d) => { if ($(d).open) $(d).close(); });
     if (netScore) match.score = netScore.slice();
@@ -1498,6 +1523,7 @@
     if (me !== run || !net) return;
     if (s.phase === 'settle') {
       const won = showWinner();
+      chat(() => Talk.trick(s, named, mood(), whoTalks(), capBefore), 350);
       await hold(opts.hold === 'tap' ? 0 : 1600);
       won.classList.remove('won');
       ask('');
@@ -1507,6 +1533,7 @@
       waiting = true;
       render();
       askYou();
+      yourTurn(me);
       tickClock();
     } else {
       waiting = false;
@@ -1514,6 +1541,30 @@
       showWait();
     }
   }
+
+  // The screen stays on while you play online, as a sleeping phone loses its seat to the computer.
+  // Not while the computer plays for you anyway, or while the connection is down.
+  let connected = false;
+  let lock = null; // the browser's wake lock
+  let locking = false;
+  let awake = false;
+  async function keepAwake() {
+    const on = !!(net && connected && net.info && net.info.match && net.seat !== null && !away());
+    const app = window.SchnapsenApp;
+    if (app) {
+      if (app.awake && on !== awake) app.awake(on);
+      awake = on;
+      return;
+    }
+    if (!navigator.wakeLock || locking) return;
+    if (!on) { if (lock) lock.release().catch(() => {}); lock = null; return; }
+    if ((lock && !lock.released) || document.hidden) return;
+    locking = true;
+    try { lock = await navigator.wakeLock.request('screen'); } catch { lock = null; /* not allowed: battery saver, say */ }
+    locking = false;
+    if (lock && !(net && net.info && net.info.match)) keepAwake(); // left meanwhile
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
 
   let lastSetup = '';
   let ours = false; // you set this table up, so it follows your menu; one you took over stays as it was
@@ -1523,6 +1574,7 @@
     netScore = info.match ? (me % 2 ? [info.match.score[1], info.match.score[0]] : info.match.score.slice()) : null;
     if (info.match) netDeals = info.match.deals || [];
     renderLobby();
+    keepAwake();
     // Back from a finished match: everyone returns to the table's lobby.
     if (!info.match && match && match.online && s) {
       if (!$('result').open && !$('online').open) showOnline();
@@ -1584,7 +1636,7 @@
       const mineSeat = i === mySeat;
       const who = x.human ? `${esc(x.name)}${mineSeat ? ' (you)' : ''}${!x.online ? ' · away' : x.away && info.match ? ' · computer playing' : ''}` : `Computer · ${x.level}`;
       const team = info.n === 4 ? ` <small>${i % 2 ? 'team B' : 'team A'}</small>` : '';
-      const btn = !info.match && !x.human ? `<button type="button" data-seat="${i}">Sit here</button>` : '';
+      const btn = !info.match && mineSeat ? '<button type="button" data-watch>Just watch</button>' : !info.match && !x.human ? `<button type="button" data-seat="${i}">Sit here</button>` : '';
       return `<li class="${x.human ? 'human' : ''}${mineSeat ? ' me' : ''}"><span>Seat ${i + 1}${team}</span><b>${who}</b>${btn}</li>`;
     }).join('');
     const rules = Object.keys(info.rules).length;
@@ -1598,15 +1650,17 @@
     if (last) {
       // Computer seats by the names you saw them under: Poldi, Resi, Ferdl counted round from you.
       const at = (i) => Net.from(mySeat === null ? 0 : mySeat, last.n)(i);
-      const who = (i) => esc(last.names[i] || COMPUTER[at(i)] || 'Computer');
+      const who = (i) => esc(last.names[i] || (at(i) && COMPUTER[at(i)]) || 'Computer');
       // People first, then the computers in the order the game names them.
       const rank = (i) => (last.names[i] ? -1 : at(i));
       const team = (t) => (last.n === 4 ? [t, t + 2].sort((x, y) => rank(x) - rank(y)).map(who).join(' & ') : who(t));
       $('on-last').innerHTML = `Last match: <b>${team(0)}</b> ${last.score[0]} – ${last.score[1]} <b>${team(1)}</b>${last.schneider ? ' (Schneider)' : ''}`;
     }
-    $('on-go').disabled = mySeat === null;
-    $('on-note').textContent = info.match ? 'A match is being played.' : info.host === null ? 'The host is away for a moment.' : host ? (mySeat === null ? 'Take a seat, then start.' : 'Start when everyone is seated.')
-      : mySeat === null ? 'Take a seat. The host starts the match.' : 'The host starts the match.';
+    const someone = info.seats.some((x) => x.human);
+    $('on-go').disabled = !someone;
+    $('on-app').hidden = !!info.match || !toApp(net.code);
+    $('on-note').textContent = info.match ? 'A match is being played.' : info.host === null ? 'The host is away for a moment.' : host ? (!someone ? 'Take a seat, then start.' : 'Start when everyone is seated.')
+      : mySeat === null ? 'You are watching. To play, take a free seat.' : 'The host starts the match.';
     $('on-watch').textContent = info.watching.length ? `Watching: ${info.watching.join(', ')}` : '';
   }
 
@@ -1625,7 +1679,8 @@
       error: onError,
       react: onReact,
       old: onOld,
-      status: (text) => { $('on-status').textContent = text; if (text && s) ask(text); },
+      counting: () => opts.count === 'own',
+      status: (text) => { $('on-status').textContent = text; if (text && s) ask(text); connected = !text; keepAwake(); },
     });
     $('on-status').textContent = '';
     history.replaceState(null, '', `#join=${code}`);
@@ -1642,12 +1697,15 @@
     $('on-status').textContent = window.SchnapsenApp
       ? 'This app is too old to play online. Get the newest version from whoever shared it with you.'
       : 'This page is out of date. Reload it to play online.';
+    // Fetch the new one now, so that a reload shows it.
+    if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {});
   }
 
   function leaveOnline() {
     if (!net) return;
     net.leave();
     net = null;
+    keepAwake();
     steps.length = 0;
     netScore = null;
     netDeadline = null;
@@ -1686,8 +1744,9 @@
   });
   $('on-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('on-join').click(); });
   $('on-seats').addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-seat]');
+    const b = e.target.closest('button');
     if (!b || !net) return;
+    if (b.dataset.watch !== undefined) { net.send({ t: 'stand' }); return; }
     net.send({ t: 'sit', seat: Number(b.dataset.seat) });
   });
   $('on-go').addEventListener('click', () => { if (net) { hostSetup(); net.send({ t: 'start' }); } });
@@ -1727,14 +1786,42 @@
 
   // An invitation link: #join=CODE.
   const invited = (location.hash.match(/^#join=([A-Za-z0-9]{4})$/) || [])[1];
-  if (invited && Net.available) {
-    $('menu').close();
+  if (invited && Net.available) invite(invited.toUpperCase());
+  // Another one while the game is open: a link tapped in this tab, or handed over by the Android app.
+  window.addEventListener('hashchange', () => { const m = location.hash.match(/^#join=([A-Za-z0-9]{4})$/); if (m) invite(m[1].toUpperCase()); });
+  window.addEventListener('app-join', (e) => { if (Net.codeOk(e.detail)) invite(e.detail); });
+  function invite(code) {
+    if (net && net.code === code) { if (!net.info || !net.info.match) showOnline(); return; }
+    if (net && net.info && net.info.match && net.seat !== null) { // not out of a match without asking
+      history.replaceState(null, '', `#join=${net.code}`); // a reload comes back to this one
+      showOnline();
+      $('on-status').textContent = `You are in a match. To join table ${code}, leave this one first.`;
+      return;
+    }
+    if (net) leaveOnline();
+    if (lesson) leaveLesson();
+    document.querySelectorAll('dialog[open]').forEach((d) => d.close());
     showOnline();
-    $('on-code').value = invited.toUpperCase();
-    if (Net.name()) joinTable(invited.toUpperCase());
+    $('on-code').value = code;
+    $('on-app').hidden = !toApp(code);
+    if (Net.name()) joinTable(code);
   }
+  // On an Android phone's browser: a link that opens this table in the app, if it is installed.
+  function toApp(code) {
+    if (window.SchnapsenApp || !/Android/.test(navigator.userAgent)) return false;
+    const back = encodeURIComponent(Net.inviteLink(code).replace('#', '?browser#'));
+    $('on-app').href = `intent://join/${code}#Intent;scheme=schnapsen;package=app.schnapsen;S.browser_fallback_url=${back};end`;
+    return true;
+  }
+  $('on-app').addEventListener('click', () => { if (net) net.leave(); }); // the app takes the seat instead
 
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch((err) => console.warn('Offline mode unavailable:', err));
+  // The offline copy (sw.js). The Android app has its files anyway.
+  if ('serviceWorker' in navigator && !window.SchnapsenApp) {
+    const had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // A new version has arrived. In the menu it can be shown at once; otherwise the next visit has it.
+      if (had && !net && !lesson && $('menu').open && document.querySelectorAll('dialog[open]').length === 1) location.reload();
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch((err) => console.warn('Offline mode unavailable:', err));
   }
 })();

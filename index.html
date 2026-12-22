@@ -38,16 +38,6 @@
         <fieldset data-key="resi" class="four"><legend>Resi, your partner</legend><label><input type="radio" name="resi" value="easy"><span>Easy</span></label><label><input type="radio" name="resi" value="medium"><span>Medium</span></label><label><input type="radio" name="resi" value="hard"><span>Hard</span></label></fieldset>
         <fieldset data-key="ferdl" class="four"><legend>Ferdl, opponent</legend><label><input type="radio" name="ferdl" value="easy"><span>Easy</span></label><label><input type="radio" name="ferdl" value="medium"><span>Medium</span></label><label><input type="radio" name="ferdl" value="hard"><span>Hard</span></label></fieldset>
       </div>
-      <fieldset data-key="deck"><legend>Cards</legend>
-        <label><input type="radio" name="deck" value="schnaps"><span><b>B D K</b>Schnapskarten Französisch</span></label>
-        <label><input type="radio" name="deck" value="standard"><span><b>J Q K</b>Standard deck</span></label>
-        <label><input type="radio" name="deck" value="doppel"><span><b>U O K</b>Doppel&shy;deutsche</span></label>
-      </fieldset>
-      <fieldset data-key="talk"><legend>Table talk</legend>
-        <label><input type="radio" name="talk" value="lively"><span>Lively</span></label>
-        <label><input type="radio" name="talk" value="some"><span>Now and then</span></label>
-        <label><input type="radio" name="talk" value="off"><span>Off</span></label>
-      </fieldset>
       <details class="extras">
         <summary>Extra rules: <span id="extras-count">none</span></summary>
         <fieldset class="checks"><legend class="sr">Extra rules</legend>
@@ -64,26 +54,45 @@
           <button type="button" id="extras-help">How these work</button>
         </fieldset>
       </details>
-      <div class="pair">
-        <fieldset data-key="speed"><legend>Speed</legend>
-          <label><input type="radio" name="speed" value="normal"><span>Normal</span></label>
-          <label><input type="radio" name="speed" value="fast"><span>Fast</span></label>
+      <details class="extras" id="settings">
+        <summary>Settings: <span>cards, talk, sound, speed…</span></summary>
+        <div class="set">
+        <fieldset data-key="deck"><legend>Cards</legend>
+          <label><input type="radio" name="deck" value="schnaps"><span><b>B D K</b>Schnapskarten Französisch</span></label>
+          <label><input type="radio" name="deck" value="standard"><span><b>J Q K</b>Standard deck</span></label>
+          <label><input type="radio" name="deck" value="doppel"><span><b>U O K</b>Doppel&shy;deutsche</span></label>
         </fieldset>
-        <fieldset data-key="sound"><legend>Sound</legend>
-          <label><input type="radio" name="sound" value="on"><span>On</span></label>
-          <label><input type="radio" name="sound" value="off"><span>Off</span></label>
+        <fieldset data-key="talk"><legend>Table talk</legend>
+          <label><input type="radio" name="talk" value="lively"><span>Lively</span></label>
+          <label><input type="radio" name="talk" value="some"><span>Now and then</span></label>
+          <label><input type="radio" name="talk" value="off"><span>Off</span></label>
         </fieldset>
-      </div>
-      <div class="pair">
-        <fieldset data-key="hold"><legend>After each trick</legend>
-          <label><input type="radio" name="hold" value="pause"><span>Pause</span></label>
-          <label><input type="radio" name="hold" value="tap"><span>Wait for tap</span></label>
+        <div class="pair">
+          <fieldset data-key="speed"><legend>Speed</legend>
+            <label><input type="radio" name="speed" value="normal"><span>Normal</span></label>
+            <label><input type="radio" name="speed" value="fast"><span>Fast</span></label>
+          </fieldset>
+          <fieldset data-key="sound"><legend>Sound</legend>
+            <label><input type="radio" name="sound" value="on"><span>On</span></label>
+            <label><input type="radio" name="sound" value="off"><span>Off</span></label>
+          </fieldset>
+        </div>
+        <div class="pair">
+          <fieldset data-key="hold"><legend>After each trick</legend>
+            <label><input type="radio" name="hold" value="pause"><span>Pause</span></label>
+            <label><input type="radio" name="hold" value="tap"><span>Wait for tap</span></label>
+          </fieldset>
+          <fieldset data-key="count"><legend>Counting points</legend>
+            <label><input type="radio" name="count" value="game"><span>Game counts</span></label>
+            <label><input type="radio" name="count" value="own"><span>I count</span></label>
+          </fieldset>
+        </div>
+        <fieldset data-key="last"><legend>Your last card</legend>
+          <label><input type="radio" name="last" value="auto"><span>Play it for me</span></label>
+          <label><input type="radio" name="last" value="me"><span>I play it</span></label>
         </fieldset>
-        <fieldset data-key="count"><legend>Counting points</legend>
-          <label><input type="radio" name="count" value="game"><span>Game counts</span></label>
-          <label><input type="radio" name="count" value="own"><span>I count</span></label>
-        </fieldset>
-      </div>
+        </div>
+      </details>
     </form>
     <div class="foot">
     <div class="row">
@@ -102,7 +111,7 @@
   <dialog id="online" aria-labelledby="online-title">
     <h2 id="online-title">Play online</h2>
     <div id="on-start">
-      <p>Play with friends on their own phones. Empty seats are played by the computer.</p>
+      <p>Play with friends on their own phones. You get a free seat at once; empty seats are played by the computer.</p>
       <label class="field">Your name <input id="on-name" maxlength="16" autocomplete="nickname" spellcheck="false"></label>
       <button type="button" class="main" id="on-new">New table</button>
       <p class="or">or join a table</p>
@@ -120,6 +129,7 @@
       <p id="on-note"></p>
       <p id="on-watch"></p>
     </div>
+    <a id="on-app" hidden>Open in the Schnapsen app</a>
     <p id="on-status" role="status"></p>
     <div class="row">
       <button type="button" id="on-close">Back</button>
@@ -202,7 +212,7 @@
       <h3>Both games</h3>
       <p>Twenty cards: ace 11, ten 10, king 4, queen 3, jack 2. The ten beats the king. The side that reaches <b>66 points</b> first wins the deal. The game counts for you and stops as soon as a side has 66.</p>
       <p><b>Doppeldeutsche cards</b> have German suits: hearts, leaves, bells and acorns. The Unter (U) is the jack, the Ober (O) is the queen, X is the ten, and the four seasons (A) are the aces.</p>
-      <p><b>I count:</b> with this setting, from the next deal on, the totals are hidden and you must declare 66 yourself when you lead or announce a marriage. When you may, the Your tricks button shows “66?”: open it, count, and tap Declare 66 there. If you are short, your opponents score 2, or 3 if they have no trick. The computer players always declare in time.</p>
+      <p><b>I count:</b> with this setting, from the next deal on, the totals are hidden and you must declare 66 yourself when you lead or announce a marriage. When you may, the Your tricks button shows “66?”: open it, count, and tap Declare 66 there. If you are short, your opponents score 2, or 3 if they have no trick. The computer players always declare in time. Online, each player chooses this for themselves.</p>
       <p><b>Marriage:</b> lead a king or queen while holding the other one of that suit. Announce it for 20 points, or 40 in trumps, or just play the card and say nothing. The points count once your side has taken a trick.</p>
       <p><b>A won deal is worth</b> 1 point, 2 if the losers have under 33, or 3 if they took no trick. If nobody reaches 66, the last trick wins 1 point.</p>
       <p><b>First trick:</b> you may look at the first trick your opponents won at any time. Tap their pile. Later tricks stay face down.</p>

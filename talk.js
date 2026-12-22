@@ -8,6 +8,9 @@
 // Remarks about their own hand stay fair table talk: never a suit, a card or a number, said
 // aloud to everyone, and a third of the time it is just a bluff. The computer players do not
 // listen to them either.
+//
+// Online, only computer seats talk (see people), and how they like their hand comes from the server
+// (s.feel), as their cards are not known here.
 (function () {
   'use strict';
   const G = window.Schnapsen;
@@ -193,14 +196,21 @@
     return line;
   }
 
+  // Seats held by people say nothing here, and nobody talks to them by a computer player's name.
+  let taken = [];
+  const people = (list) => { taken = list; };
+  const NAME = { 1: /Poldi/, 2: /Resi/, 3: /Ferdl/ };
+  const usable = (x, n) => (typeof x === 'string' ? !taken.some((p) => NAME[p].test(x))
+    : n === 4 && !taken.includes(x[1]) && !taken.some((p) => NAME[p].test(x[0] + x[2])));
+
   // who: the players allowed to say it. Returns { p, text, reply } or null.
   function say(key, n, who, words = {}, mood = 1) {
     const [odds, by] = SAID[key];
     if (Math.random() > odds * mood) return null;
-    const able = who.filter((p) => p < n && by[p] && by[p].some((x) => n === 4 || typeof x === 'string'));
+    const able = who.filter((p) => p < n && !taken.includes(p) && by[p] && by[p].some((x) => usable(x, n)));
     if (!able.length) return null;
     const p = able[Math.floor(Math.random() * able.length)];
-    const line = fresh(by[p].filter((x) => n === 4 || typeof x === 'string'));
+    const line = fresh(by[p].filter((x) => usable(x, n)));
     const fill = (t) => {
       const out = t.replace(/\{(\w+)\}/g, (_, k) => words[k]);
       return out[0].toUpperCase() + out.slice(1);
@@ -226,6 +236,7 @@
   // How somebody likes their hand, in the vaguest way, and not always honestly.
   function feeling(s, who, mood) {
     const p = who[Math.floor(Math.random() * who.length)];
+    if (s.feel) return s.feel[p] === null ? null : say(s.feel[p] ? 'feelGood' : 'feelBad', s.n, [p], {}, mood);
     const worth = s.hands[p].reduce((a, c) => a + points(c) + (suit(c) === s.trump ? 5 : 0), 0);
     const good = Math.random() < 0.33 ? Math.random() < 0.5 : worth > 37;
     return say(good ? 'feelGood' : 'feelBad', s.n, [p], {}, mood);
@@ -326,5 +337,5 @@
     return say(r.winner === 0 ? (big ? 'youWonBig' : 'youWon') : big ? 'iWonBig' : 'iWon', n, all);
   }
 
-  window.SchnapsenTalk = { start, moved, trick, slow, over, SAID };
+  window.SchnapsenTalk = { start, moved, trick, slow, over, people, SAID };
 })();

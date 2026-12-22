@@ -54,9 +54,10 @@
       passed: v.passed.map(P), asked: v.asked.map(P),
       trick: v.trick.map((x) => ({ ...x, p: P(x.p) })),
       taken: v.taken.map((t) => ({ ...t, w: P(t.w), cards: t.cards.slice(), players: t.players.map(P) })),
+      feel: v.feel && byPlayer(v.feel),
       marriages: (v.marriages || []).map((x) => ({ ...x, p: P(x.p) })),
-      result: v.result && { ...v.result, winner: T(v.result.winner) },
-      manual: false,
+      result: v.result && { ...v.result, winner: T(v.result.winner), by: P(v.result.by) },
+      manual: !!v.manual, // you count for yourself
     };
   }
 
@@ -148,9 +149,8 @@
 
   // ---- the connection ----
 
-  // handlers: { table(info), state(msg), error(why), status(text) }
+  // handlers: { table(info), state(msg), error(why), status(text), react(msg), old(), counting() }
   function connect(code, handlers) {
-    const saved = load();
     let ws = null;
     let closed = false;
     let tries = 0;
@@ -158,13 +158,18 @@
     let info = null;
     let retry = 0;
     let hiddenAt = 0;
+    let watch = false; // you chose to watch: do not give me a seat when reconnecting
     const self = {
       code,
       get seat() { return me; },
       get info() { return info; },
       // Leaving on purpose: the seat is free at once instead of being held for a while.
       leave() { self.send({ t: 'leave' }); self.close(); },
-      send(msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); },
+      send(msg) {
+        if (msg.t === 'stand') watch = true;
+        if (msg.t === 'sit') watch = false;
+        if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
+      },
       close() {
         closed = true;
         clearTimeout(retry);
@@ -201,7 +206,7 @@
         tries = 0;
         handlers.status('');
         const now = load();
-        self.send({ t: 'hello', name: now.name || 'Player', token: (now.tokens || {})[code], v: PROTOCOL });
+        self.send({ t: 'hello', name: now.name || 'Player', token: (now.tokens || {})[code], v: PROTOCOL, watch, count: handlers.counting() });
       };
       ws.onmessage = (e) => {
         let msg;
@@ -234,7 +239,6 @@
       };
     }
     open();
-    void saved;
     return self;
   }
 
