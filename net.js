@@ -159,6 +159,8 @@
       code,
       get seat() { return me; },
       get info() { return info; },
+      // Leaving on purpose: the seat is free at once instead of being held for a while.
+      leave() { self.send({ t: 'leave' }); self.close(); },
       send(msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); },
       close() {
         closed = true;

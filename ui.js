@@ -48,6 +48,8 @@
       return i === 0 ? 'You' : x.human ? x.name : COMPUTER[n === 2 ? 1 : i];
     });
   }
+  // Names come from other people's phones: as text only, never as part of the page.
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   function sides() {
     const who = names();
     return who.length === 2 ? who : [`You & ${who[2]}`, `${who[1]} & ${who[3]}`];
@@ -367,7 +369,7 @@
       const pend = v.pending[t] ? ` (+${v.pending[t]})` : '';
       const won = v.tricks[t] + (v.n === 4 ? v.tricks[t + 2] : 0);
       const tally = v.manual && v.phase !== 'over' ? `${won} ${won === 1 ? 'trick' : 'tricks'}` : `${v.points[t]}${pend} of 66`;
-      const info = `<div><span>${sides()[t]}</span><small>${tally}</small></div>`;
+      const info = `<div><span>${esc(sides()[t])}</span><small>${tally}</small></div>`;
       const score = `<strong>${match.score[t]}</strong>`;
       return t === 0 ? score + info : info + score;
     };
@@ -416,7 +418,7 @@
       el.className = `plate${live && p && v.turn === p ? ' turn' : ''}${spot}`;
       el.style.left = `${x}px`;
       el.style.top = `${y}px`;
-      el.innerHTML = `<span>${names()[p]}${p ? tag(p) : ''}</span>${called ? `<span class="calls">${called}</span>` : ''}`;
+      el.innerHTML = `<span>${esc(names()[p])}${p ? tag(p) : ''}</span>${called ? `<span class="calls">${called}</span>` : ''}`;
       $('plates').append(el);
     }
   }
@@ -462,7 +464,7 @@
   // The cards of a trick in the order they were played, with the winner marked.
   function trickCards(t) {
     const top = t.w === null ? null : G.best(t.cards.map((c) => ({ c })), s.trump, G.tenHigh(s)).c;
-    return t.cards.map((c, i) => `<figure${c === top ? ' class="top"' : ''}><div role="img" aria-label="${rankName(G.rank(c))} of ${suitName(G.suit(c))}${c === top ? ', won' : ''}">${Art.face(c, opts.deck)}</div><figcaption>${t.players ? names()[t.players[i]] : ''}</figcaption></figure>`).join('');
+    return t.cards.map((c, i) => `<figure${c === top ? ' class="top"' : ''}><div role="img" aria-label="${rankName(G.rank(c))} of ${suitName(G.suit(c))}${c === top ? ', won' : ''}">${Art.face(c, opts.deck)}</div><figcaption>${t.players ? esc(names()[t.players[i]]) : ''}</figcaption></figure>`).join('');
   }
   // With "I count": may you declare 66 now?
   const can66 = () => waiting && !lesson && s.phase === 'play' && s.turn === 0 && G.legalMoves(s).some((m) => m.t === 'declare');
@@ -477,11 +479,11 @@
       const said = s.points[0] - cards;
       about = `${trumps} ${cards} points in cards${said > 0 ? `, ${said} announced` : ''}: ${s.points[0]} of 66.${s.pending[0] ? ` Your ${s.pending[0]} counts once you win a trick.` : ''}`;
     } else if (hide) about = `${trumps} You chose to count for yourself, so no totals here.`;
-    $('tricks-title').textContent = ours ? (s.n === 4 ? 'Tricks you and Resi won' : 'Tricks you won') : 'Tricks in this deal';
+    $('tricks-title').textContent = ours ? (s.n === 4 ? `Tricks you and ${names()[2]} won` : 'Tricks you won') : 'Tricks in this deal';
     $('tricks-close').textContent = ours ? 'Back to game' : 'Back to result';
     $('tricks-declare').hidden = !(ours && can66());
     $('tricks-trump').textContent = about;
-    const rows = s.taken.map((t, i) => ({ t, title: `${i + 1}. ${names()[t.w]} won`, note: hide ? '' : `${worth(t)} points` }))
+    const rows = s.taken.map((t, i) => ({ t, title: `${i + 1}. ${esc(names()[t.w])} won`, note: hide ? '' : `${worth(t)} points` }))
       .filter(({ t }) => !ours || G.team(t.w) === 0);
     // A marriage can end the deal before its trick is finished.
     if (s.trick.length && !ours) {
@@ -1068,7 +1070,12 @@
   }
   $('learn-btn').addEventListener('click', showLearn);
   $('learn-close').addEventListener('click', () => $('learn').close());
-  $('lessons').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) startLesson(Number(b.dataset.i)); });
+  $('lessons').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (net && !b.dataset.sure) { b.dataset.sure = '1'; b.querySelector('b').textContent = 'Tap again to leave the online table'; return; }
+    startLesson(Number(b.dataset.i));
+  });
   $('coach-quit').addEventListener('click', quitLesson);
 
   // ---- your record ----
@@ -1226,14 +1233,14 @@
       failed: `${by === 'You' ? 'Your' : `${by}'s`} ${what} failed.`,
     }[r.reason] + (s.mult > 1 ? ` Doubled ×${s.mult}.` : '')
       + (done && match.schneider ? ` Schneider! ${side[1 - r.winner]} ${many ? 'have' : 'has'} no points, so it counts as two matches.` : '');
-    $('result-table').innerHTML = `<thead><tr><th></th><th>${side[0]}</th><th>${side[1]}</th></tr></thead><tbody>
+    $('result-table').innerHTML = `<thead><tr><th></th><th>${esc(side[0])}</th><th>${esc(side[1])}</th></tr></thead><tbody>
       <tr><th>Card points</th><td>${s.points[0]}</td><td>${s.points[1]}</td></tr>
       <tr class="total"><th>Match, to ${target}</th><td>${match.score[0]}</td><td>${match.score[1]}</td></tr></tbody>`;
     // What the others have to say about it; kept, so it reads the same when you come back.
     if (!match.word) match.word = net ? null : Talk.over(s, done);
     const word = opts.talk !== 'off' && match.word;
     $('result-word').hidden = !word;
-    if (word) $('result-word').innerHTML = [word, word.reply].filter(Boolean).map((w) => `<b>${names()[w.p]}:</b> ${w.text}`).join('<br>');
+    if (word) $('result-word').innerHTML = [word, word.reply].filter(Boolean).map((w) => `<b>${esc(names()[w.p])}:</b> ${w.text}`).join('<br>');
     // How this deal moved your rating.
     const change = match.change;
     $('result-rating').hidden = typeof change !== 'number';
@@ -1257,7 +1264,10 @@
 
   // ---- menu ----
 
+  let leaving = false;
   function showMenu() {
+    leaving = false;
+    $('start-btn').textContent = 'New match';
     for (const [k, v] of Object.entries(opts)) {
       const input = document.querySelector(`input[name="${k}"][value="${v}"]`);
       if (input) input.checked = true;
@@ -1285,11 +1295,19 @@
       dressCards();
       if (waiting) undo(); // your move: show it again in the new deck's names and suits
     }
+    if (e.target.name === 'rule') hostSetup({ rule: [e.target.value, e.target.checked] });
+    else if (e.target.name === 'mode') hostSetup({ n: Number(opts.mode) });
+    else if (SEATS.includes(e.target.name)) hostSetup({ level: true });
     if (e.target.name === 'talk') { hush(); quietUntil = 0; }
     refreshMenu();
   });
   $('menu-btn').addEventListener('click', showMenu);
-  $('start-btn').addEventListener('click', () => { $('menu').close(); newMatch(); });
+  // Leaving an online table takes a second tap.
+  $('start-btn').addEventListener('click', () => {
+    if (net && !leaving) { leaving = true; $('start-btn').textContent = 'Tap again to leave the online table'; return; }
+    $('menu').close();
+    newMatch();
+  });
   $('resume-btn').addEventListener('click', () => $('menu').close());
   // Leaving the menu after a finished deal brings its result back.
   $('menu').addEventListener('close', () => { if (s && s.phase === 'over' && match.scored && match.s === s) showResult(); });
@@ -1407,7 +1425,7 @@
       const w = me % 2 ? 1 - d.winner : d.winner;
       const by = names()[Net.from(me, match.n)(d.by)];
       const what = d.type !== 'normal' ? ` · ${by === 'You' ? 'your' : `${by}'s`} ${LABEL[d.type]} ${d.reason === 'made' ? 'made' : 'failed'}` : '';
-      return `<li><b>${side[w]}</b> +${d.value}${what}${d.mult > 1 ? ` ×${d.mult}` : ''}</li>`;
+      return `<li><b>${esc(side[w])}</b> +${d.value}${esc(what)}${d.mult > 1 ? ` ×${d.mult}` : ''}</li>`;
     }).join('');
   }
 
@@ -1428,6 +1446,7 @@
   setInterval(tickClock, 250);
 
   function onState(msg) {
+    msg.at = Date.now(); // the time left runs from now, however long it waits to be drawn
     steps.push(msg);
     if (!pumping) pump();
   }
@@ -1449,7 +1468,7 @@
     const said = step ? step.said.map((e) => ({ ...e, p: turn(e.p) })) : [];
     netSeq = msg.seq;
     netLegal = msg.legal;
-    netDeadline = msg.timeLeft === null || msg.timeLeft === undefined ? null : Date.now() + msg.timeLeft;
+    netDeadline = msg.timeLeft === null || msg.timeLeft === undefined ? null : msg.at + msg.timeLeft;
     if (!match || !match.online || match.n !== view.n) {
       match = { n: view.n, score: [0, 0], dealer: 0, scored: true, s: null, order: null, online: true };
     }
@@ -1497,6 +1516,7 @@
   }
 
   let lastSetup = '';
+  let ours = false; // you set this table up, so it follows your menu; one you took over stays as it was
   function onTable(info) {
     const me = net.seat === null ? 0 : net.seat;
     hostSetup();
@@ -1523,11 +1543,20 @@
   }
 
   // The computer seats take the difficulties from your menu, counted round from where you sit.
-  function hostSetup() {
-    if (!net || !net.info || net.info.host !== net.you || net.info.match) return;
-    const n = Number(opts.mode);
+  // change: what you have just changed in the menu, as { n }, { rule: [name, on] } or { level: true }.
+  function hostSetup(change) {
+    if (!net || !net.info || net.info.match) return;
+    if (net.info.host !== net.you) { if (net.info.host !== null) ours = false; return; }
+    if (!net.info.set) ours = true;
+    const n = ours ? Number(opts.mode) : net.info.n;
     const mine = net.seat === null || net.seat >= n ? 0 : net.seat;
     const levels = Array.from({ length: n }, (_, i) => opts[SEATS[(i - mine + n) % n]] || 'medium');
+    if (!ours) {
+      if (!change) return;
+      const part = change.n ? { n: change.n } : change.rule ? { rules: { ...net.info.rules, [change.rule[0]]: change.rule[1] } } : { levels };
+      net.send({ t: 'setup', ...part });
+      return;
+    }
     const setup = { t: 'setup', n, rules: opts.rules, levels };
     const key = JSON.stringify(setup);
     if (key === lastSetup && net.info.n === n) return; // sent already
@@ -1553,7 +1582,7 @@
     document.querySelectorAll('input[name="on-mode"]').forEach((el) => { el.checked = el.value === String(info.n); });
     $('on-seats').innerHTML = info.seats.map((x, i) => {
       const mineSeat = i === mySeat;
-      const who = x.human ? `${x.name}${mineSeat ? ' (you)' : ''}${!x.online ? ' · away' : x.away && info.match ? ' · computer playing' : ''}` : `Computer · ${x.level}`;
+      const who = x.human ? `${esc(x.name)}${mineSeat ? ' (you)' : ''}${!x.online ? ' · away' : x.away && info.match ? ' · computer playing' : ''}` : `Computer · ${x.level}`;
       const team = info.n === 4 ? ` <small>${i % 2 ? 'team B' : 'team A'}</small>` : '';
       const btn = !info.match && !x.human ? `<button type="button" data-seat="${i}">Sit here</button>` : '';
       return `<li class="${x.human ? 'human' : ''}${mineSeat ? ' me' : ''}"><span>Seat ${i + 1}${team}</span><b>${who}</b>${btn}</li>`;
@@ -1569,14 +1598,14 @@
     if (last) {
       // Computer seats by the names you saw them under: Poldi, Resi, Ferdl counted round from you.
       const at = (i) => Net.from(mySeat === null ? 0 : mySeat, last.n)(i);
-      const who = (i) => last.names[i] || COMPUTER[at(i)] || 'Computer';
+      const who = (i) => esc(last.names[i] || COMPUTER[at(i)] || 'Computer');
       // People first, then the computers in the order the game names them.
       const rank = (i) => (last.names[i] ? -1 : at(i));
       const team = (t) => (last.n === 4 ? [t, t + 2].sort((x, y) => rank(x) - rank(y)).map(who).join(' & ') : who(t));
       $('on-last').innerHTML = `Last match: <b>${team(0)}</b> ${last.score[0]} – ${last.score[1]} <b>${team(1)}</b>${last.schneider ? ' (Schneider)' : ''}`;
     }
     $('on-go').disabled = mySeat === null;
-    $('on-note').textContent = info.match ? 'A match is being played.' : host ? (mySeat === null ? 'Take a seat, then start.' : 'Start when everyone is seated.')
+    $('on-note').textContent = info.match ? 'A match is being played.' : info.host === null ? 'The host is away for a moment.' : host ? (mySeat === null ? 'Take a seat, then start.' : 'Start when everyone is seated.')
       : mySeat === null ? 'Take a seat. The host starts the match.' : 'The host starts the match.';
     $('on-watch').textContent = info.watching.length ? `Watching: ${info.watching.join(', ')}` : '';
   }
@@ -1585,10 +1614,11 @@
     const name = $('on-name').value.trim().slice(0, 16);
     if (!name) { $('on-status').textContent = 'Type your name first.'; $('on-name').focus(); return; }
     Net.setName(name);
-    if (net) net.close();
+    if (net) { if (net.code === code) net.close(); else net.leave(); }
     $('on-status').textContent = 'Connecting…';
     steps.length = 0;
     lastSetup = '';
+    ours = false;
     net = Net.connect(code, {
       table: (info) => { if (net) onTable(info); },
       state: onState,
@@ -1603,7 +1633,7 @@
 
   function leaveOnline() {
     if (!net) return;
-    net.close();
+    net.leave();
     net = null;
     steps.length = 0;
     netScore = null;
@@ -1661,7 +1691,7 @@
   $('on-close').addEventListener('click', () => { $('online').close(); if (!s) showMenu(); });
   $('online').addEventListener('cancel', (e) => { e.preventDefault(); $('on-close').click(); });
   // The game for the table follows the host's Game choice in the lobby.
-  $('on-hostnote').addEventListener('change', (e) => { opts.mode = e.target.value; store(OPTIONS, opts); hostSetup(); });
+  $('on-hostnote').addEventListener('change', (e) => { opts.mode = e.target.value; store(OPTIONS, opts); hostSetup({ n: Number(opts.mode) }); });
 
   // ---- start up ----
 
