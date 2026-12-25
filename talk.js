@@ -134,6 +134,18 @@
     }],
     youSwap: [0.45, { 1: ['Oh, you had that {jack}. I was wondering.', 'A fine swap. I\'ll remember that {rank}.'] }],
     iSwap: [0.45, { 1: ['I\'ll just take that, thank you.', 'Better with me than under the pile.'] }],
+    mateYes: [0.8, { // asked to play a Schnapser together, a computer partner says yes
+      2: ['With pleasure, partner.', 'I was hoping you\'d ask.', 'Together? Gladly.'],
+      1: ['Go on then, Ferdl.', 'Together? Why not, Ferdl.', 'Ferdl, I thought you\'d never ask.'],
+      3: ['Fine, Poldi. Together.', 'Hm. All right, Poldi.', 'For you, Poldi, yes.'],
+    }],
+    mateNo: [0.8, { // or no
+      2: ['Not with these cards, partner. Sorry.', 'Better not, partner.', 'I can\'t help you there, partner.'],
+      1: ['Not today, Ferdl.', 'With these? No, Ferdl.', 'Ferdl, I love you, but no.'],
+      3: ['No, Poldi. Not with this.', 'Don\'t look at me like that, Poldi. No.', 'No. Next question.'],
+    }],
+    youYes: [0.7, { 2: ['Thank you, partner! Let\'s do it.', 'Lovely. Off we go, partner.'], 1: ['The two of them together? Hm.'], 3: ['Together. Wonderful. For them.'] }],
+    youNo: [0.7, { 2: ['Pity. Another time, partner.', 'Fair enough, partner.'], 1: ['Ha! Turned down, Resi.'], 3: ['Turned down. I like that.'] }],
     youBid: [0.9, {
       1: ['{an} {contract}? You?', '{contract}. This I have to see.'],
       2: ['{contract}? Good luck, partner!'],
@@ -449,6 +461,11 @@
     }
     if (move.t === 'close') return say(you ? 'youClose' : 'iClose', n, [1], {}, mood);
     if (move.t === 'exchange') return say(you ? 'youSwap' : 'iSwap', n, [1], words(before.trumpCard, names), mood);
+    if (move.t === 'bid' && G.CONTRACTS[move.type].ask) return null; // a question for the partner: their answer comes next
+    if (move.t === 'agree' || move.t === 'refuse') { // p answers their partner
+      const yes = move.t === 'agree';
+      return you ? say(yes ? 'youYes' : 'youNo', n, [1, 2, 3], {}, mood) : say(yes ? 'mateYes' : 'mateNo', n, [p], {}, mood);
+    }
     if (move.t === 'bid') return say(you ? 'youBid' : 'theyBid', n, you ? [1, 2, 3] : [p], called(move.type, names), mood);
     // Four players: everyone has their five cards and play is about to begin.
     if (move.t === 'pass' && before.phase === 'kontra' && s.phase === 'play' && s.contract.type === 'normal') return feeling(s, [1, 2, 2, 3], mood * 1.4);
@@ -544,7 +561,7 @@
       const options = [() => say('clean', n, against, w, mood), () => me('cleanMe'), () => say('cleanMate', n, [(by + 2) % 4], w, mood)];
       return first(Math.random() < 0.5 ? options : options.reverse());
     }
-    if (win.p !== by) return first([() => say(c.three ? 'short' : 'broken', n, against, w, mood), () => me(c.three ? 'shortMe' : 'brokenMe')]);
+    if (!G.ownTrick(s, win.p)) return first([() => say(c.three ? 'short' : 'broken', n, against, w, mood), () => me(c.three ? 'shortMe' : 'brokenMe')]);
     if (c.three) {
       const side = team(by);
       const pot = s.trick.reduce((a, t) => a + points(t.c), 0);

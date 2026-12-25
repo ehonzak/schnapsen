@@ -18,9 +18,20 @@
     if (type === 'zehner') return tens >= 2;
     if (type === 'bauern' || type === 'kontraBauern') return trumps >= 3;
     if (type === 'schnapser' || type === 'kontraSchnapser') return trumps + aces >= 3;
+    if (type === 'zusammen') return trumps + aces >= 2; // the partner brings the rest
     if (type === 'bettler') return hand.filter((c) => rank(c) <= G.K).length >= 4;
     if (type === 'asBettler') return aces >= 1 && hand.filter((c) => rank(c) <= G.K).length >= 3;
     return true;
+  }
+
+  const ASKS = 4.5; // what it takes to ask (on lead): a 40 in trumps with one more trump or ace
+  // What a hand brings to a Schnapser played together: trumps and aces, the trump ten half, and
+  // marriages, as either partner may announce them: a 40 hoping for the partner's ace is the classic.
+  function together(hand, trump) {
+    const has = (c) => hand.includes(c);
+    let x = hand.filter((c) => suit(c) === trump || rank(c) === G.ACE).length + (has(trump * 5 + G.TEN) ? 0.5 : 0);
+    for (let k = 0; k < 4; k++) if (has(k * 5 + G.K) && has(k * 5 + G.Q)) x += k === trump ? 1.5 : 0.5;
+    return x;
   }
 
   // How likely is a player to announce this with this hand (as held when bidding)? Measured on
@@ -41,6 +52,7 @@
     const strength = count((c) => suit(c) === trump) + aces + (hand.includes(trump * 5 + G.TEN) ? 0.5 : 0);
     if (type === 'schnapser') return strength < 3 ? 0.005 : strength < 4 ? 0.02 : strength < 4.5 ? 0.15 : strength < 5.5 ? 0.5 : 0.7;
     if (type === 'bauern') return strength < 5 ? 0.005 : strength < 5.5 ? 0.05 : strength < 6 ? 0.2 : 0.8;
+    if (type === 'zusammen') { const x = together(hand, trump); return x < 3 ? 0.01 : x < 3.5 ? 0.05 : x < 4.5 ? 0.3 : 0.5; } // (a first guess)
     if (type === 'bettler') {
       const high = count((c) => rank(c) === G.TEN || rank(c) === G.K);
       return aces ? 0.02 : high <= 1 ? 1 : high === 2 ? 0.3 : 0.05;
@@ -60,10 +72,17 @@
     s.trick.forEach((t) => held[t.p].push(t.c));
     let w = 1;
     let now = { type: 'normal', by: s.forehand };
+    let asking = null; // asked of a partner, and announced only if they say yes
     for (const e of log) {
+      if (e.phase === 'ask') {
+        if (e.m.t === 'agree') now = asking;
+        continue;
+      }
       if (e.phase !== 'trump' && e.phase !== 'bid') continue; // (passes in the kontra round only mean no kontra)
+      const ask = !!(e.m && e.m.t === 'bid' && G.CONTRACTS[e.m.type].ask);
+      if (ask) asking = { type: e.m.type, by: e.p };
       if (e.p === me) {
-        if (e.m && e.m.t === 'bid') now = { type: e.m.type, by: e.p };
+        if (e.m && e.m.t === 'bid' && !ask) now = { type: e.m.type, by: e.p };
         continue;
       }
       const hand = held[e.p];
@@ -73,7 +92,7 @@
         w *= Math.min(1, 0.4 + 0.2 * trumps);
       } else if (e.m.t === 'bid') {
         w *= announces(e.m.type, hand, s.chosen);
-        now = { type: e.m.type, by: e.p };
+        if (!ask) now = { type: e.m.type, by: e.p };
       } else if (e.m.t === 'pass') { // (people do sometimes keep quiet with a good hand)
         for (const type of G.bidsFor({ ...s, hands: held, contract: now, trump: s.chosen }, e.p)) {
           if (!G.CONTRACTS[type].shown) w *= 1 - 0.85 * announces(type, hand, s.chosen);
@@ -327,13 +346,16 @@
 
     // Announced a Schnapser, Gang and the like: every trick has to be won, so lead strength.
     // (A boss king with its queen in hand still announces the marriage as it is led.)
-    if (!s.trick.length && type !== 'normal' && p === s.contract.by) {
+    if (!s.trick.length && type !== 'normal' && (p === s.contract.by || (G.CONTRACTS[type].together && team(p) === team(s.contract.by)))) {
       const gone = new Set(hand);
       s.taken.forEach((t) => t.cards.forEach((c) => gone.add(c)));
       const top = (c) => [0, 1, 2, 3, 4].every((r) => G.power(suit(c) * 5 + r, z) <= G.power(c, z) || gone.has(suit(c) * 5 + r));
       const strongest = (list) => list.reduce((a, b) => (G.power(b, z) * 20 + points(b) > G.power(a, z) * 20 + points(a) ? b : a));
       const boss = cards.filter(top);
       const trumps = cards.filter((c) => suit(c) === s.trump);
+      // Together: show the 40 first, its queen led into the partner's hoped-for ace.
+      const forty = s.trump * 5 + G.Q;
+      if (G.CONTRACTS[type].together && cards.includes(forty) && G.marriageMate(s, p, forty) !== null) return forty;
       if (boss.some((c) => suit(c) === s.trump)) return strongest(boss.filter((c) => suit(c) === s.trump));
       if (boss.length) return strongest(boss);
       return strongest(trumps.length ? trumps : cards);
@@ -361,7 +383,7 @@
     const top = G.best(s.trick, s.trump, z);
     const pot = s.trick.reduce((a, t) => a + points(t.c), 0);
     const winners = cards.filter((c) => G.beats(c, top.c, s.trump, z));
-    if (s.n === 4 && team(top.p) === team(p) && type === 'normal') {
+    if (s.n === 4 && team(top.p) === team(p) && (type === 'normal' || G.CONTRACTS[type].together)) {
       // Partner is winning: feed points if nobody can still beat them, else stay cheap.
       const lastSeat = s.trick.length === 3;
       return lastSeat || rank(top.c) === G.ACE ? high(cards) : low(cards, s.trump);
@@ -612,6 +634,8 @@
     const score = hand.filter((c) => suit(c) === s.chosen).length + hand.filter((c) => rank(c) === G.ACE).length
       + (hand.includes(s.chosen * 5 + G.TEN) ? 0.5 : 0);
     const leads = G.firstLead({ ...s, contract: { type, by: s.turn } }) === s.turn;
+    // Together, the partner brings their half (and says no when they can't): a good hand is enough to ask.
+    if (G.CONTRACTS[type].together) return together(hand, s.chosen) >= (leads ? ASKS : ASKS + 0.5);
     return score >= (leads ? 5.5 : 6.5);
   }
 
@@ -621,15 +645,48 @@
     let pick = { t: 'pass' };
     let bestGain = 2;
     for (const type of G.bidsFor(s, s.turn)) {
-      if ((level.careful || type === 'bettler') && !strongEnough(s, type)) continue;
+      if ((level.careful || type === 'bettler' || G.CONTRACTS[type].together) && !strongEnough(s, type)) continue;
       const p = chance(s, type, samples);
       const gain = (2 * p - 1) * G.CONTRACTS[type].value;
       if (p >= (G.CONTRACTS[type].beggar ? 0.8 : 0.72) && gain > bestGain) {
         bestGain = gain;
         pick = { t: 'bid', type };
       }
+      // Asking costs nothing if the partner says no, and they only say yes with their half of it:
+      // so ask with less, as long as nothing better is on.
+      // (A 40 in trumps with the ten, hoping for the partner's trump ace, makes it about one time in three.)
+      else if (G.CONTRACTS[type].ask && pick.t === 'pass' && p >= 0.25) pick = { t: 'bid', type };
     }
     return pick;
+  }
+
+  // A partner asks to play an announcement together (a Schnapser zusammen): yes if the two hands
+  // look likely to make it, theirs taken to be one worth asking with (see together). Holding just
+  // the card they are hoping for, the trump ace say, that is a yes. Easy goes by trumps and aces.
+  function chooseAgree(s, level) {
+    const { type, by } = s.asking;
+    const me = s.turn;
+    if (!level.samples) {
+      const hand = s.hands[me];
+      return { t: hand.filter((c) => suit(c) === s.chosen || rank(c) === G.ACE).length >= 2 ? 'agree' : 'refuse' };
+    }
+    const samples = level.time > 200 ? 40 : 20;
+    let made = 0;
+    let tried = 0;
+    for (let i = 0; i < samples * 10 && tried < samples; i++) {
+      const g = guess(s, me);
+      if (together(g.hands[by], s.chosen) < ASKS && i < samples * 9) continue;
+      tried++;
+      g.contract = { type, by };
+      g.asking = null;
+      g.phase = 'play';
+      g.leader = g.turn = G.firstLead(g);
+      nodes = 3000;
+      const v = solve(g, -99, 99);
+      if ((v > 0) === (team(me) === 0)) made++;
+    }
+    // (The play-throughs see every card, which flatters a Schnapser: hence the high bar.)
+    return { t: tried && made / tried >= 0.75 ? 'agree' : 'refuse' };
   }
 
   function chooseKontra(s, level) {
@@ -657,6 +714,7 @@
       reading = !!level.read;
       if (s.phase === 'trump') return chooseTrump(s);
       if (s.phase === 'bid') return chooseBid(s, level);
+      if (s.phase === 'ask') return chooseAgree(s, level);
       if (s.phase === 'kontra') return chooseKontra(s, level);
       return chooseCard(s, level);
     },

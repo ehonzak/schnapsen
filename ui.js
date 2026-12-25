@@ -21,7 +21,7 @@
 
   const opts = Object.assign({ mode: '2', level: 'medium', partner: 'medium', deck: 'standard', speed: 'normal', sound: 'on', hold: 'pause', count: 'game', talk: 'lively', last: 'auto', rules: {}, motion: 'lively', buzz: 'on', table: 'cloth', faces: 'on' }, load(OPTIONS));
   // Extra rules, each switched on in the menu. Only Schneider applies to both games.
-  const EXTRAS = ['schneider', 'zehner', 'farben', 'herren', 'kontraSchnapser', 'kontraBauern', 'asBettler', 'subkontra', 'claimAsIf'];
+  const EXTRAS = ['schneider', 'zehner', 'farben', 'herren', 'kontraSchnapser', 'kontraBauern', 'asBettler', 'zusammen', 'subkontra', 'claimAsIf'];
   // Clear what a removed feature (online AI opponents) may have saved here, API keys included.
   ['schnapsen.keys.v1', 'schnapsen.test.v1'].forEach((k) => { try { localStorage.removeItem(k); } catch { /* storage is off */ } });
   // Each computer player has their own difficulty. Older saves had one for both opponents and one for the partner.
@@ -62,7 +62,7 @@
     return who.length === 2 ? who : [`${who[0]} & ${who[2]}`, `${who[1]} & ${who[3]}`];
   }
   const LABEL = {
-    normal: 'Normal game', bettler: 'Bettler', asBettler: 'As-Bettler', schnapser: 'Schnapser', gang: 'Gang', zehner: 'Zehner-Gang',
+    normal: 'Normal game', bettler: 'Bettler', asBettler: 'As-Bettler', schnapser: 'Schnapser', zusammen: 'Schnapser zusammen', gang: 'Gang', zehner: 'Zehner-Gang',
     kontraSchnapser: 'Kontra-Schnapser', bauern: 'Bauernschnapser', farben: 'Farben-Gang', kontraBauern: 'Kontra-Bauernschnapser', herren: 'Herren-Schnapser',
   };
   // Cards are called what the chosen deck calls them.
@@ -317,7 +317,7 @@
     const top = shutters[shutters.length - 1];
     renderSpot(v, m);
     // With four at the table, the hand of whoever plays next glows.
-    const next = v.n === 4 && ['trump', 'bid', 'kontra', 'play'].includes(v.phase) && !isYou(v.turn) ? v.hands[v.turn] : [];
+    const next = v.n === 4 && ['trump', 'bid', 'ask', 'kontra', 'play'].includes(v.phase) && !isYou(v.turn) ? v.hands[v.turn] : [];
     cards.forEach((el, c) => {
       const a = at[c];
       const was = last[c];
@@ -356,7 +356,7 @@
   const H = (m) => m.H - m.ch - 24 - Math.max(50, $('actions').offsetHeight || 0);
 
   // A side's score warms up on its way to 66. Not while you count for yourself, nor in games that are not about points.
-  const about66 = (v) => !v.manual && v.phase !== 'over' && ['normal', 'schnapser', 'kontraSchnapser'].includes(v.contract.type);
+  const about66 = (v) => !v.manual && v.phase !== 'over' && ['normal', 'schnapser', 'zusammen', 'kontraSchnapser'].includes(v.contract.type);
   const near = (v, t) => (!about66(v) || v.points[t] < 50 ? '' : v.points[t] < 58 ? 'warm' : v.points[t] < 62 ? 'hot' : 'burning');
   // With both sides close, a few heartbeats before the next trick.
   function heart() {
@@ -390,8 +390,11 @@
     return [p === 1 ? in_ : m.W - in_, m.cy - m.cw * 0.85];
   }
   function renderPlates(v, m) {
-    const live = ['trump', 'bid', 'kontra', 'play'].includes(v.phase);
-    const tag = (p) => (match.n === 4 && v.phase !== 'trump' && v.contract.type !== 'normal' && v.contract.by === p ? ` <small>${LABEL[v.contract.type]}</small>`
+    const live = ['trump', 'bid', 'ask', 'kontra', 'play'].includes(v.phase);
+    // (Played together, both partners carry a short "zusammen": the full name is at the top.)
+    const together = match.n === 4 && v.phase !== 'trump' && G.CONTRACTS[v.contract.type].together;
+    const tag = (p) => (together && G.team(p) === G.team(v.contract.by) ? ' <small>zusammen</small>'
+      : match.n === 4 && v.phase !== 'trump' && v.contract.type !== 'normal' && v.contract.by === p ? ` <small>${LABEL[v.contract.type]}</small>`
       : p === v.dealer ? ' <small>dealer</small>' : '');
     $('plates').querySelectorAll('.plate, .led').forEach((el) => el.remove());
     if (v.n === 4 && v.trick.length) { // who led this trick
@@ -634,6 +637,7 @@
   const SAY = {
     trump: (e) => `${suitName(e.suit)} are trumps`, pass: () => 'Pass', normal: () => 'Normal game',
     bettler: () => 'Bettler!', schnapser: () => 'Schnapser!', gang: () => 'Gang!', bauern: () => 'Bauernschnapser!',
+    zusammen: () => 'Schnapser zusammen!', propose: () => 'Schnapser zusammen?', agree: () => 'Yes, together!', refuse: () => 'No',
     asBettler: () => 'As-Bettler!', zehner: () => 'Zehner-Gang!', kontraSchnapser: () => 'Kontra-Schnapser!',
     farben: () => 'Farben-Gang! (shows five of a suit)', kontraBauern: () => 'Kontra-Bauernschnapser!', herren: () => 'Herren-Schnapser! (shows all five trumps)',
     kontra: () => 'Kontra!', rekontra: () => 'Rekontra!', subkontra: () => 'Subkontra!', exchange: () => `Swaps the trump ${rankName(0)}`, close: () => 'Closed!',
@@ -812,7 +816,7 @@
     const by = s.contract.by;
     // In a Bettler every trick the others take is one more the Bettler did not have to: they grumble, the Bettler's side smiles.
     if (G.CONTRACTS[s.contract.type].beggar) { if (w.p !== by) feel(G.team(by), 'happy', 'grumble'); }
-    else if (s.contract.type !== 'normal' && w.p !== by) feel(1 - G.team(by), 'happy', 'grumble'); // the announcement is broken
+    else if (s.contract.type !== 'normal' && !G.ownTrick(s, w.p)) feel(1 - G.team(by), 'happy', 'grumble'); // the announcement is broken
     else if (worth >= 10) feel(G.team(w.p), trumped || worth >= 14 ? 'happy' : null, 'grumble');
     // A card that already led is lifted and slapped down once more; one that has just landed has done it.
     if (s.trick[s.trick.length - 1].c !== w.c && showy()) {
@@ -1014,7 +1018,12 @@
       const first = s.contract.type === 'normal' && s.forehand === 0 && !s.passed.length;
       ask(s.contract.type === 'normal' ? 'Announce anything?' : `${names()[s.contract.by]}: ${LABEL[s.contract.type]}. Go higher?`, moves.map((m) => (m.t === 'pass'
         ? { label: first ? 'Normal game' : 'Pass', move: m, main: true }
-        : { label: LABEL[m.type], small: String(G.CONTRACTS[m.type].value), move: m })));
+        : { label: G.CONTRACTS[m.type].ask ? `${LABEL[m.type]}?` : LABEL[m.type], small: G.CONTRACTS[m.type].ask ? `${G.CONTRACTS[m.type].value}, asks ${names()[2]}` : String(G.CONTRACTS[m.type].value), move: m })));
+    } else if (s.phase === 'ask') {
+      // Your partner asks to play it together: three tricks with 66 between you, none for the others.
+      ask(`${names()[s.asking.by]} asks: ${LABEL[s.asking.type]}? Together you take the first three tricks with 66, and they take none.`, [
+        { label: 'Yes, together', move: { t: 'agree' }, main: true },
+        { label: 'No', move: { t: 'refuse' } }]);
     } else if (s.phase === 'kontra') {
       const what = s.contract.type === 'normal' ? 'a normal game' : LABEL[s.contract.type];
       const word = { 1: 'Kontra', 2: 'Rekontra', 4: 'Subkontra' }[s.mult];
@@ -1607,7 +1616,7 @@
       const left = m ? net.info.seats.filter((x, i) => x.human && x.online && i !== net.seat && !m.ready.includes(i)).length : 0;
       return left ? `Waiting for ${left === 1 ? 'one more player' : `${left} players`}…` : '';
     }
-    if (!s || !['trump', 'bid', 'kontra', 'play'].includes(s.phase) || isYou(s.turn)) return '';
+    if (!s || !['trump', 'bid', 'ask', 'kontra', 'play'].includes(s.phase) || isYou(s.turn)) return '';
     const who = names()[s.turn];
     const x = net.info.seats[(s.turn + net.seat) % s.n];
     return x.human && x.online && !x.away ? `${who} to play…` : '';
@@ -1792,7 +1801,7 @@
   function onError(why) {
     $('on-status').textContent = why;
     // A move the server turned down: it is still your turn.
-    if (s && net && netLegal.length && s.turn === 0 && ['trump', 'bid', 'kontra', 'play'].includes(s.phase)) {
+    if (s && net && netLegal.length && s.turn === 0 && ['trump', 'bid', 'ask', 'kontra', 'play'].includes(s.phase)) {
       waiting = true;
       render();
       askYou();

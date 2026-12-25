@@ -48,6 +48,7 @@
         <label class="four"><input type="checkbox" name="rule" value="kontraSchnapser"><span><b>Kontra-Schnapser</b>12: the other side takes three tricks</span></label>
         <label class="four"><input type="checkbox" name="rule" value="kontraBauern"><span><b>Kontra-Bauern&shy;schnapser</b>24: the other side takes all five</span></label>
         <label class="four"><input type="checkbox" name="rule" value="asBettler"><span><b>As-Bettler</b>5: a Bettler holding an ace</span></label>
+        <label class="four"><input type="checkbox" name="rule" value="zusammen"><span><b>Schnapser zusammen</b>6: with your partner's yes, a Schnapser you both play</span></label>
         <label class="four"><input type="checkbox" name="rule" value="subkontra"><span><b>Subkontra</b>A third doubling, to ×8</span></label>
         <label class="four"><input type="checkbox" name="rule" value="claimAsIf"><span><b>Wrong 66</b>Others score what the claim was worth</span></label>
           <p class="two-only">More appear when you choose Bauernschnapsen.</p>
@@ -251,7 +252,7 @@
       </dl>
       <p>If an announcement fails, the other side scores its value. Opponents may say <b>Kontra</b> to double the deal, and the announcing side may answer <b>Rekontra</b> to double again. First team to 24 wins the match.</p>
       <h3>Extra rules</h3>
-      <p>The menu's <b>Extra rules</b> add Schneider, more announcements (Zehner-Gang, Farben-Gang, Herren-Schnapser, Kontra-Schnapser, Kontra-Bauernschnapser, As-Bettler), Subkontra and a stricter penalty for a wrong 66. Each is explained under <b>The full story</b>.</p>
+      <p>The menu's <b>Extra rules</b> add Schneider, more announcements (Schnapser zusammen, Zehner-Gang, Farben-Gang, Herren-Schnapser, Kontra-Schnapser, Kontra-Bauernschnapser, As-Bettler), Subkontra and a stricter penalty for a wrong 66. Each is explained under <b>The full story</b>.</p>
     </div>
     <div class="scroll" id="rules-full" hidden>
       <h3>What kind of game is it?</h3>
@@ -317,6 +318,7 @@
       <dl>
         <dt>Schneider</dt><dd>Win a match while the other side still has no game points and it counts as two matches won, two Bummerl for them.</dd>
         <dt>As-Bettler, 5</dt><dd>A Bettler for a hand with at least one ace in it. Ranks just above Bettler.</dd>
+        <dt>Schnapser zusammen, 6</dt><dd>A Schnapser for both partners, asked, not simply called: on forehand's side, you ask your partner, and it is announced only if they say yes. Then the two of you take the first three tricks with 66 between you, either of you may take them and announce marriages, and the other side may take none. Forehand leads. Ask when your hand is good but for one card, say a 40 in trumps without the ace: your partner says yes if they hold it. If they say no, bid again; your side may not ask again that deal. Ranks just above Schnapser. A regional rule, also called <i>Schnapser mit Mann</i> or <i>mit Partner</i>.</dd>
         <dt>Zehner-Gang, 10</dt><dd>Take all five tricks with no trumps, but in every suit the ten is highest, then king, queen, jack, and the ace is lowest.</dd>
         <dt>Kontra-Schnapser, 12</dt><dd>Forehand's <i>opponents</i> take a Schnapser in forehand's trumps: the first three tricks with 66. The announcer leads.</dd>
         <dt>Farben-Gang, 18</dt><dd>Anyone but forehand holding all five cards of one suit shows them and scores at once, unplayed.</dd>
@@ -334,7 +336,7 @@
       </ul>
       <p class="rec-note">Written for this game from the rules at pagat.com and the Austrian tournament rules published by TU Wien.</p>
       <!-- The one place the version is set: the Android build reads it from here. -->
-      <p class="rec-note" id="version">Version 1.9</p>
+      <p class="rec-note" id="version">Version 1.10</p>
     </div>
     <button type="button" class="main" id="rules-close">Close</button>
   </dialog>

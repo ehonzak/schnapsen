@@ -20,11 +20,14 @@
   //   who: forehandTeam, otherTeam (forehand's opponents), notForehand, forehand
   //   beggar: lose every trick, partner sits out. three: first three tricks with 66.
   //   tenHigh: the ten ranks top and the ace bottom. shown: held, not played; needs: what.
+  //   together: the partners play it as a pair, and either may take its tricks.
+  //   ask: only with the partner's yes (see 'ask' below).
   const CONTRACTS = {
     normal: { order: 0, value: 0, trump: true },
     bettler: { order: 1, value: 5, beggar: true },
     asBettler: { order: 2, value: 5, beggar: true, needs: 'ace', rule: 'asBettler' },
     schnapser: { order: 3, value: 6, trump: true, who: 'forehandTeam', three: true },
+    zusammen: { order: 3.5, value: 6, trump: true, who: 'forehandTeam', three: true, together: true, ask: true, rule: 'zusammen' },
     gang: { order: 4, value: 9 },
     zehner: { order: 5, value: 10, tenHigh: true, rule: 'zehner' },
     kontraSchnapser: { order: 6, value: 12, trump: true, who: 'otherTeam', three: true, rule: 'kontraSchnapser' },
@@ -48,7 +51,8 @@
     return d;
   }
 
-  // phase: 'trump' (forehand picks), 'bid', 'kontra', 'play', 'settle' (trick complete), 'over'
+  // phase: 'trump' (forehand picks), 'bid', 'ask' (a partner is asked to play an announcement
+  // together, see CONTRACTS), 'kontra', 'play', 'settle' (trick complete), 'over'
   function deal(n, dealer, rng = Math.random) {
     const deck = shuffled(rng);
     const lead = (dealer + 1) % n;
@@ -63,6 +67,8 @@
       points: [0, 0], pending: [0, 0],
       marriages: [],        // announced so far: { p, suit, worth }
       contract: { type: 'normal', by: lead }, passed: [], mult: 1, asked: [],
+      asking: null,         // { type, by }: the announcement a partner is being asked to play together
+      refused: [],          // sides whose partner said no to it: they may not ask again this deal
       known: Array.from({ length: n }, () => []),              // cards everyone knows they hold
       cap: Array.from({ length: n }, () => [4, 4, 4, 4]),      // highest rank they can still hold
       manual: false,        // true: player 0 counts and must declare 66 (online: a list, one per player)
@@ -140,10 +146,13 @@
   function marriageMate(s, p, c) {
     if (s.trick.length || (rank(c) !== K && rank(c) !== Q)) return null;
     const type = s.contract.type;
-    if (type !== 'normal' && !(CONTRACTS[type].three && p === s.contract.by)) return null;
+    if (type !== 'normal' && !(CONTRACTS[type].three && ownTrick(s, p))) return null;
     const mate = suit(c) * 5 + (rank(c) === K ? Q : K);
     return s.hands[p].includes(mate) ? mate : null;
   }
+
+  // In an announcement: is a trick taken by w one the announcer's side may take?
+  const ownTrick = (s, w) => (CONTRACTS[s.contract.type].together ? team(w) === team(s.contract.by) : w === s.contract.by);
 
   const onLead = (s, p) => s.phase === 'play' && s.turn === p && !s.trick.length;
   // Swapping and closing need more than the last two cards in the draw pile.
@@ -168,7 +177,8 @@
     };
     return Object.keys(CONTRACTS).filter((k) => {
       const c = CONTRACTS[k];
-      return c.order > now && (!c.rule || on(s, c.rule)) && (!c.who || may[c.who]) && (!c.needs || has[c.needs]);
+      return c.order > now && (!c.rule || on(s, c.rule)) && (!c.who || may[c.who]) && (!c.needs || has[c.needs])
+        && !(c.ask && (s.refused || []).includes(team(p)));
     });
   }
 
@@ -179,6 +189,8 @@
         return [...new Set(s.hands[p].map(suit))].map((x) => ({ t: 'trump', suit: x })).concat({ t: 'trump', suit: 'turn' });
       case 'bid':
         return [{ t: 'pass' }, ...bidsFor(s, p).map((type) => ({ t: 'bid', type }))];
+      case 'ask':
+        return [{ t: 'agree' }, { t: 'refuse' }];
       case 'kontra':
         return [{ t: 'pass' }, { t: 'kontra' }];
       case 'play': {
@@ -218,9 +230,31 @@
         break;
       }
       case 'bid':
+        if (CONTRACTS[m.type].ask) { // asked, not announced: the partner answers first
+          s.asking = { type: m.type, by: p };
+          s.phase = 'ask';
+          s.turn = (p + 2) % 4;
+          said.push({ p, say: 'propose', type: m.type });
+          break;
+        }
         s.contract = { type: m.type, by: p };
         said.push({ p, say: m.type });
         nextBidder(s);
+        break;
+      case 'agree': // yes: it is announced, and the bidding goes on from the one who asked
+        s.contract = { ...s.asking };
+        s.turn = s.asking.by;
+        s.asking = null;
+        s.phase = 'bid';
+        said.push({ p, say: 'agree' }, { p: s.turn, say: s.contract.type });
+        nextBidder(s);
+        break;
+      case 'refuse': // no: the one who asked bids again, and their side may not ask again
+        s.refused = (s.refused || []).concat(team(p));
+        s.turn = s.asking.by;
+        s.asking = null;
+        s.phase = 'bid';
+        said.push({ p, say: 'refuse' });
         break;
       case 'kontra':
         // Kontra (the opponents), Rekontra (the announcing side), and as a house rule Subkontra.
@@ -389,7 +423,7 @@
       if (w === by) return finish(s, 1 - mine, 'contract');
       return done === 5 ? finish(s, mine, 'contract') : undefined;
     }
-    if (w !== by) return finish(s, 1 - mine, 'contract');
+    if (!ownTrick(s, w)) return finish(s, 1 - mine, 'contract');
     if (CONTRACTS[type].three) {
       if (s.points[mine] >= 66) return finish(s, mine, 'contract');
       return done === 3 ? finish(s, 1 - mine, 'contract') : undefined;
@@ -430,6 +464,6 @@
   window.Schnapsen = {
     SUITS, CONTRACTS, TARGET, NO_TRUMP, J, Q, K, TEN, ACE,
     suit, rank, points, team, deal, clone, strict, sitsOut, best, beats, legalCards, legalMoves, tenHigh, power, firstLead,
-    marriageMate, canExchange, canClose, canDeclare, counts, bidsFor, apply,
+    marriageMate, canExchange, canClose, canDeclare, counts, bidsFor, apply, ownTrick,
   };
 })();
