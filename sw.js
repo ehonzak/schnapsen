@@ -2,7 +2,7 @@
 // come from here first. A new version is fetched as a whole when this file changes, so raise CACHE
 // with every change to the game (publish-schnapsen.ps1 checks). On this PC the newest files always
 // come first, so edits show up on a normal reload.
-const CACHE = 'schnapsen-40';
+const CACHE = 'schnapsen-41';
 // The films of the picture cards are big, so each is saved the first time it is fetched, and kept when
 // the rest of the game changes. Raise ACTS when the films themselves change.
 const ACTS = 'schnapsen-acts-4';

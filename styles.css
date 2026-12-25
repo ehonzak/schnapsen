@@ -34,7 +34,7 @@ body[data-table=wood], body[data-table=felt] {
 }
 body[data-table=felt]::before {
   content: ""; position: fixed; z-index: -1; inset: calc(64px + env(safe-area-inset-top)) 9px 9px; border-radius: 20px;
-  background: radial-gradient(ellipse at 50% 42%, #ffdf9a30, #0000 58%), radial-gradient(ellipse at 50% 46%, #0000 40%, #020a05a8), url(table/felt.webp);
+  background: radial-gradient(ellipse at 50% 42%, #ffdf9a30, #0000 58%), radial-gradient(ellipse at 50% 46%, #0000 40%, #020a05a8), url(table/felt.webp) center / cover;
   box-shadow: 0 0 0 2px #c79442, 0 0 0 3px #5b3a12, 0 0 0 7px #1a0d06, inset 0 3px 14px 3px #000a;
 }
 button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
@@ -87,6 +87,10 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   perspective: 900px;
   transition: transform var(--move) cubic-bezier(.22, .75, .25, 1), opacity .2s;
   will-change: transform;
+  /* Shadows that grow with the card: dark where it touches the table, soft around it; bigger and
+     fainter when a card is held up. The rings of the states below go in front of them. */
+  --lie: 0 .5px 1px #000b, 0 1px 3px #0006, 0 calc(var(--cw) * .05) calc(var(--cw) * .16) #0004;
+  --lift: 0 1px 3px #0005, 0 calc(var(--cw) * .1) calc(var(--cw) * .28) #0006;
 }
 .flip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform var(--move) ease-in-out; transition-delay: inherit; transform: rotateY(180deg); }
 .card.up .flip { transform: none; }
@@ -96,7 +100,8 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   overflow: hidden;
   border-radius: calc(var(--cw) * .06);
   backface-visibility: hidden;
-  box-shadow: 0 1px 2px #0007, 0 4px 9px #0004;
+  box-shadow: var(--lie);
+  transition: box-shadow .18s;
 }
 .flip img { display: block; width: 100%; height: 100%; pointer-events: none; }
 .front video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; opacity: 0; transition: opacity .22s; }
@@ -104,18 +109,19 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .card.can { cursor: pointer; }
 .card.mine { touch-action: none; }
 .card.cannot .flip > span { filter: brightness(.58); }
-@media (hover: hover) { .card.can:hover .flip { transform: translateY(-9%); } }
+@media (hover: hover) { .card.can:hover .flip { transform: translateY(-9%); } .card.can:hover .flip > span { box-shadow: var(--lift); } }
+.card.held .flip > span { box-shadow: var(--lift); }
 .card.can:active .flip { transform: translateY(-4%); }
-.card.pair .front { box-shadow: 0 0 0 3px var(--gold), 0 4px 9px #0005; }
+.card.pair .front { box-shadow: 0 0 0 3px var(--gold), var(--lie); }
 .card.next .back { box-shadow: 0 0 0 3px var(--gold), 0 0 18px #efbd45cc; }
-.card.won .front { box-shadow: 0 0 0 4px var(--gold), 0 4px 12px #0007; }
+.card.won .front { box-shadow: 0 0 0 4px var(--gold), var(--lie); }
 .card.swap, .card.shut { cursor: pointer; }
 .card.shut { touch-action: none; }
-.card.fresh .front { box-shadow: 0 0 0 3px #fff, 0 6px 14px #0008; }
-.card.fresh.pair .front { box-shadow: 0 0 0 3px var(--gold), 0 6px 14px #0008; }
+.card.fresh .front { box-shadow: 0 0 0 3px #fff, var(--lift); }
+.card.fresh.pair .front { box-shadow: 0 0 0 3px var(--gold), var(--lift); }
 .card.swap .front { animation: beckon 1.1s ease-in-out infinite alternate; }
-.card.target .front { animation: none; box-shadow: 0 0 0 5px var(--gold), 0 4px 12px #0007; }
-@keyframes beckon { from { box-shadow: 0 0 0 1px #efbd4500, 0 4px 9px #0004; } to { box-shadow: 0 0 0 4px var(--gold), 0 4px 9px #0004; } }
+.card.target .front { animation: none; box-shadow: 0 0 0 5px var(--gold), var(--lift); }
+@keyframes beckon { from { box-shadow: 0 0 0 1px #efbd4500, var(--lie); } to { box-shadow: 0 0 0 4px var(--gold), var(--lie); } }
 #spot { position: absolute; left: 0; top: 0; width: var(--cw); height: calc(var(--cw) * 1.5); margin: calc(var(--cw) * -.75) 0 0 calc(var(--cw) * -.5); border: 2px dashed var(--soft); border-radius: calc(var(--cw) * .06); opacity: 0; transition: opacity .15s; pointer-events: none; }
 #spot.on { opacity: .7; }
 #spot.hot { opacity: 1; border: 3px solid var(--gold); background: #efbd4522; }

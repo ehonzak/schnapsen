@@ -329,6 +329,7 @@
       el.classList.toggle('fresh', c === fresh && inHand);
       el.classList.toggle('target', c === swap && held >= 0 && drag.zone === 'swap');
       el.classList.toggle('still', still || c === held);
+      el.classList.toggle('held', c === held);
       el.classList.toggle('mine', inHand);
       el.classList.toggle('next', next.includes(c));
       el.classList.toggle('up', a.up);
