@@ -67,6 +67,10 @@
       cap: Array.from({ length: n }, () => [4, 4, 4, 4]),      // highest rank they can still hold
       manual: false,        // true: player 0 counts and must declare 66 (online: a list, one per player)
       result: null,
+      // Everything that happened, for the computer players to read back (see ai.js): every move, and
+      // in Schnapsen the hands dealt and each card drawn. Never sent to anyone's phone online. The
+      // computer only reads its own cards from it; null in the play-throughs.
+      log: [],
     };
     const give = (count) => {
       for (let i = 0; i < n; i++) {
@@ -83,6 +87,7 @@
       s.talon = deck; // the last two cards each wait here until trumps are named
       s.phase = 'trump';
     }
+    s.log.push({ dealt: s.hands.map((h) => h.slice()), trumpCard: s.trumpCard });
     return s;
   }
 
@@ -194,6 +199,7 @@
   function apply(s, m) {
     const p = s.turn;
     const said = [];
+    if (s.log && m.t !== 'settle') s.log = s.log.concat({ p, m, phase: s.phase });
     switch (m.t) {
       case 'trump': {
         for (let i = 0; i < 4; i++) {
@@ -361,9 +367,11 @@
     // Counting for yourself, you have to notice it, except after the very last trick.
     if (s.points[t] >= 66 && !(counts(s, w) && s.hands[w].length)) return finish(s, t, 'points');
     if (s.n === 2 && !s.closed && s.talon.length) {
-      s.hands[w].push(s.talon.pop());
+      const first = s.talon.pop();
+      s.hands[w].push(first);
       const last = s.talon.pop();
       s.hands[1 - w].push(last);
+      if (s.log) s.log = s.log.concat({ draw: [[w, first], [1 - w, last]] });
       if (last === s.trumpCard) s.known[1 - w].push(last);
     }
     if (!s.hands[w].length) {

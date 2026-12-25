@@ -72,6 +72,15 @@
     const small = document.createElement('span');
     small.textContent = sub;
     sign.append(b, small);
+    // Long words such as Kontra-Bauernschnapser! shrink until they fit the screen.
+    // Very long ones break after the hyphen first.
+    const room = window.innerWidth - 24;
+    if (b.scrollWidth > room * 1.6 && text.includes('-')) {
+      b.textContent = text.replace('-', '-\n');
+      b.style.whiteSpace = 'pre';
+    }
+    const wide = b.scrollWidth;
+    if (wide > room) b.style.fontSize = `${parseFloat(getComputedStyle(b).fontSize) * room / wide}px`;
     sign.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, fill: 'both' });
     if (!calm()) b.animate([{ scale: 1.7 }, { scale: 0.96, offset: 0.7 }, { scale: 1 }], { duration: 300, easing: 'ease-in' });
     const { innerWidth: W, innerHeight: H } = window;

@@ -50,9 +50,19 @@
     });
   }
 
+  // Pleased or cross, the ring round the face turns green or red for a moment, so it shows at any
+  // size, and also with the films off.
+  function tint(seat, name) {
+    clearTimeout(seat.tinted);
+    seat.el.classList.toggle('glad', name === 'happy');
+    seat.el.classList.toggle('cross', name === 'grumble');
+    seat.tinted = setTimeout(() => seat.el.classList.remove('glad', 'cross'), 2600);
+  }
+
   // mood: 'think' | 'happy' | 'grumble' | 'idle'. Thinking and looking about never cut a feeling short.
   async function mood(p, name) {
     const seat = seats.get(p);
+    if (seat && seat.who !== null && (name === 'happy' || name === 'grumble')) tint(seat, name);
     if (!seat || seat.who === null || !able || document.hidden || moves() === 'off') return;
     const mild = name === 'think' || name === 'idle';
     if (seat.mood === name || (mild && seat.mood && seat.mood !== 'idle')) return;

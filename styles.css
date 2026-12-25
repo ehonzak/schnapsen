@@ -107,6 +107,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 @media (hover: hover) { .card.can:hover .flip { transform: translateY(-9%); } }
 .card.can:active .flip { transform: translateY(-4%); }
 .card.pair .front { box-shadow: 0 0 0 3px var(--gold), 0 4px 9px #0005; }
+.card.next .back { box-shadow: 0 0 0 3px var(--gold), 0 0 18px #efbd45cc; }
 .card.won .front { box-shadow: 0 0 0 4px var(--gold), 0 4px 12px #0007; }
 .card.swap, .card.shut { cursor: pointer; }
 .card.shut { touch-action: none; }
@@ -133,7 +134,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .dusk { position: absolute; z-index: 900; pointer-events: none; width: 100%; height: 100%; }
 .banner { position: absolute; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0 16px 6vh; text-align: center; background: radial-gradient(ellipse at 50% 47%, #050d1dcc, #050d1d80 38%, #0000 72%); }
 .banner.ours { background: radial-gradient(ellipse at 50% 47%, #6b3a0acc, #2b1a1199 36%, #0000 72%); }
-.banner b { font: 900 clamp(96px, 30vw, 190px)/1 Georgia, "Palatino Linotype", "Noto Serif", serif; color: #cdd9ec; text-shadow: 0 2px 0 #5d6f8c, 0 4px 0 #3d4d68, 0 10px 24px #000b; }
+.banner b { font: 900 clamp(96px, 30vw, 190px)/1 Georgia, "Palatino Linotype", "Noto Serif", serif; white-space: nowrap; color: #cdd9ec; text-shadow: 0 2px 0 #5d6f8c, 0 4px 0 #3d4d68, 0 10px 24px #000b; }
 .banner.long b { font-size: clamp(40px, 12vw, 92px); }
 .banner.ours b { color: #ffd672; text-shadow: 0 -1px 0 #fff3cf, 0 2px 0 #b97b1e, 0 4px 0 #8a5412, 0 10px 26px #000b, 0 0 44px #ffb63a80; }
 .banner span { font-size: 21px; font-weight: 700; color: #fff; text-shadow: 0 2px 6px #000; }
@@ -160,6 +161,8 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .called { display: inline-flex; align-items: center; gap: 3px; padding: 0 5px; border-radius: 4px; background: var(--paper); color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.35; }
 .called.r { color: #b8261f; }
 .plate small { font-size: 14px; font-weight: 400; }
+.leads { margin-left: 6px; padding: 0 7px; border-radius: 9px; background: var(--gold); color: var(--ink); font-size: 13px; font-weight: 700; }
+.plate.turn .leads { background: var(--ink); color: var(--gold); }
 .say {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -176,7 +179,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 @keyframes say { 0% { opacity: 0; scale: .6; } 10% { opacity: 1; scale: 1.08; } 16%, 85% { opacity: 1; scale: 1; } 100% { opacity: 0; } }
 
 /* The other players' faces (faces.js). */
-.face { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; overflow: hidden; background: #4a2c17; box-shadow: 0 0 0 2.5px var(--gold), 0 4px 12px #000a; }
+.face { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; overflow: hidden; background: #4a2c17; box-shadow: 0 0 0 2.5px var(--gold), 0 4px 12px #000a; transition: box-shadow .25s; }
+.face.glad { box-shadow: 0 0 0 3.5px #5cc46a, 0 0 16px 2px #5cc46acc; }
+.face.cross { box-shadow: 0 0 0 3.5px #e3483c, 0 0 16px 2px #e3483ccc; }
 .face img, .face video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .face video { opacity: 0; transition: opacity .2s; }
 .face.letter { display: grid; place-items: center; background: var(--paper); color: var(--ink); font-weight: 700; line-height: 1; }

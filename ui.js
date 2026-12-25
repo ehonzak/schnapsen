@@ -19,7 +19,7 @@
   const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const store = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* play on unsaved */ } };
 
-  const opts = Object.assign({ mode: '2', level: 'medium', partner: 'medium', deck: 'schnaps', speed: 'normal', sound: 'on', hold: 'pause', count: 'game', talk: 'lively', last: 'auto', rules: {}, motion: 'lively', buzz: 'on', table: 'cloth', faces: 'on' }, load(OPTIONS));
+  const opts = Object.assign({ mode: '2', level: 'medium', partner: 'medium', deck: 'standard', speed: 'normal', sound: 'on', hold: 'pause', count: 'game', talk: 'lively', last: 'auto', rules: {}, motion: 'lively', buzz: 'on', table: 'cloth', faces: 'on' }, load(OPTIONS));
   // Extra rules, each switched on in the menu. Only Schneider applies to both games.
   const EXTRAS = ['schneider', 'zehner', 'farben', 'herren', 'kontraSchnapser', 'kontraBauern', 'asBettler', 'subkontra', 'claimAsIf'];
   // Clear what a removed feature (online AI opponents) may have saved here, API keys included.
@@ -316,6 +316,8 @@
     const shutters = mine && canShut() ? v.talon : []; // tap the pile to close it
     const top = shutters[shutters.length - 1];
     renderSpot(v, m);
+    // With four at the table, the hand of whoever plays next glows.
+    const next = v.n === 4 && ['trump', 'bid', 'kontra', 'play'].includes(v.phase) && !isYou(v.turn) ? v.hands[v.turn] : [];
     cards.forEach((el, c) => {
       const a = at[c];
       const was = last[c];
@@ -328,6 +330,7 @@
       el.classList.toggle('target', c === swap && held >= 0 && drag.zone === 'swap');
       el.classList.toggle('still', still || c === held);
       el.classList.toggle('mine', inHand);
+      el.classList.toggle('next', next.includes(c));
       el.classList.toggle('up', a.up);
       el.classList.toggle('can', mine && legal.includes(c));
       el.classList.toggle('cannot', inHand && ((mine && !legal.includes(c)) || (G.sitsOut(v, 0) && ['kontra', 'play', 'settle'].includes(v.phase))));
@@ -402,11 +405,14 @@
       el.style.top = `${a.y + dy * m.ch * 0.5 * a.size}px`;
       $('plates').append(el);
     }
+    // With four at the table, whoever leads the trick wears a badge until the next one is led.
+    const leads = v.n === 4 && ['play', 'settle'].includes(v.phase) ? v.leader : null;
     for (let p = 0; p < match.n; p++) {
       // Twenties and forties stay beside the name until the next deal.
       const called = (v.marriages || []).filter((x) => x.p === p).map((x) =>
         `<span class="called ${x.suit % 2 ? '' : 'r'}" role="img" aria-label="${x.worth} in ${suitName(x.suit).toLowerCase()}">${x.worth}${Art.pip(x.suit, german() ? 17 : 13, opts.deck)}</span>`).join('');
-      if (isYou(p) && !called) continue; // your own name only appears to carry these
+      const badge = leads === p ? `<span class="leads">${isYou(p) ? 'lead' : 'leads'}</span>` : '';
+      if (isYou(p) && !called && !badge) continue; // your own name only appears to carry these
       const [x, y] = p ? seat(p, m) : [m.wide ? m.W / 2 - m.cw * 3.2 : 8, m.over - m.ch * 0.06];
       const el = document.createElement('div');
       const spot = p === 0 ? (m.wide ? '' : ' left') : match.n === 4 && p !== 2 ? ' side-seat' : '';
@@ -414,7 +420,7 @@
       el.dataset.p = p;
       el.style.left = `${x}px`;
       el.style.top = `${y}px`;
-      el.innerHTML = `<span>${esc(names()[p])}${isYou(p) ? '' : tag(p)}</span>${called ? `<span class="calls">${called}</span>` : ''}`;
+      el.innerHTML = `<span>${esc(names()[p])}${isYou(p) ? '' : tag(p)}${badge}</span>${called ? `<span class="calls">${called}</span>` : ''}`;
       $('plates').append(el);
     }
   }
@@ -588,6 +594,7 @@
   function whoTalks() {
     const at = (p) => net.info.seats[(p + (net.seat || 0)) % net.info.n];
     Talk.people(net && net.info ? [1, 2, 3].filter((p) => p < net.info.n && at(p).human) : []);
+    Talk.table({ real: !net, level: (p) => opts[SEATS[p]] });
     return net && net.info ? at(1).level : opts.poldi;
   }
   function chat(get, delay = 0) {
@@ -802,7 +809,11 @@
     cards[w.c].classList.add('won');
     acting = Motion.won(w.c);
     const worth = s.trick.reduce((a, t) => a + G.points(t.c), 0);
-    if (worth >= 10) feel(G.team(w.p), trumped || worth >= 14 ? 'happy' : null, 'grumble');
+    const by = s.contract.by;
+    // In a Bettler every trick the others take is one more the Bettler did not have to: they grumble, the Bettler's side smiles.
+    if (G.CONTRACTS[s.contract.type].beggar) { if (w.p !== by) feel(G.team(by), 'happy', 'grumble'); }
+    else if (s.contract.type !== 'normal' && w.p !== by) feel(1 - G.team(by), 'happy', 'grumble'); // the announcement is broken
+    else if (worth >= 10) feel(G.team(w.p), trumped || worth >= 14 ? 'happy' : null, 'grumble');
     // A card that already led is lifted and slapped down once more; one that has just landed has done it.
     if (s.trick[s.trick.length - 1].c !== w.c && showy()) {
       const a = last[w.c];
@@ -811,7 +822,11 @@
       setTimeout(() => Moments.thump(a.x, a.y, measure().cw * a.size, 0.45), 250 * pace());
     }
     if (isYou(w.p) || (s.n === 4 && w.p === 2 && !watching())) buzz(18);
-    ask(`${names()[w.p]} ${isYou(w.p) ? 'take' : 'takes'} the trick${trumped ? ` with a trump (${suitName(s.trump).toLowerCase()})` : ''}`,
+    // With four, say who leads next, unless this trick ends the deal.
+    const t = G.team(w.p);
+    const goesOn = s.n === 4 && s.contract.type === 'normal' && s.hands[w.p].length && (s.manual || s.points[t] + s.pending[t] + worth < 66);
+    const next = goesOn ? ` and ${isYou(w.p) ? 'lead' : 'leads'} next` : '';
+    ask(`${names()[w.p]} ${isYou(w.p) ? 'take' : 'takes'} the trick${trumped ? ` with a trump (${suitName(s.trump).toLowerCase()})` : ''}${next}`,
       opts.hold === 'tap' ? [{ label: 'Continue', main: true, run: () => {} }] : []);
     return cards[w.c];
   }
@@ -864,6 +879,13 @@
     said.forEach((e) => bubble(e.p, SAY[e.say](e), ['marriage', 'close'].includes(e.say)));
     if (married) sound(married.worth === 40 ? 'forty' : 'twenty', { at: pair ? 0.3 * pace() : 0.05 });
     if (s.phase !== 'over') chat(() => Talk.moved(before, s, move, named, mood()), said.length ? 1800 : 100);
+    // A card led: the leader's partner smiles or frowns at it, and may say so (see Talk.led).
+    if (move.t === 'play' && !before.trick.length && opts.talk !== 'off' && !lesson && !watching()) {
+      whoTalks();
+      const r = Talk.led(before, s, move, named, mood());
+      if (r && r.face) setTimeout(() => { if (me === run) Faces.mood(r.face.p, r.face.mood); }, 350);
+      if (r && r.line) chat(() => r.line, 650);
+    }
     if (pair) {
       const ms = net ? 1300 : 1900;
       buzz([20, 70, 20]);
@@ -1424,7 +1446,7 @@
     // What the others have to say about it; kept, so it reads the same when you come back.
     if (!match.word && !watching()) {
       whoTalks();
-      match.word = Talk.over(s, done);
+      match.word = Talk.over(s, done, named);
     }
     const word = opts.talk !== 'off' && match.word;
     $('result-word').hidden = !word;

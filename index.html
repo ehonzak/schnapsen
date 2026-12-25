@@ -58,8 +58,8 @@
         <summary>Settings: <span>cards, table, faces, sound…</span></summary>
         <div class="set">
         <fieldset data-key="deck"><legend>Cards</legend>
-          <label><input type="radio" name="deck" value="schnaps"><span><b>B D K</b>Schnapskarten Französisch</span></label>
           <label><input type="radio" name="deck" value="standard"><span><b>J Q K</b>Standard deck</span></label>
+          <label><input type="radio" name="deck" value="schnaps"><span><b>B D K</b>Schnapskarten Französisch</span></label>
           <label><input type="radio" name="deck" value="doppel"><span><b>U O K</b>Doppel&shy;deutsche</span></label>
         </fieldset>
         <fieldset data-key="table"><legend>Table</legend>
@@ -333,6 +333,8 @@
         <li>In some tournaments a successful close is scored on the other side's points at the end, not at the moment of closing.</li>
       </ul>
       <p class="rec-note">Written for this game from the rules at pagat.com and the Austrian tournament rules published by TU Wien.</p>
+      <!-- The one place the version is set: the Android build reads it from here. -->
+      <p class="rec-note" id="version">Version 1.9</p>
     </div>
     <button type="button" class="main" id="rules-close">Close</button>
   </dialog>
