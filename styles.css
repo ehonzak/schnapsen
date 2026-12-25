@@ -16,10 +16,12 @@ body {
   color: var(--print);
   font: 16px/1.4 var(--font);
   background-color: var(--cloth);
-  /* Printed indigo cloth: a small white flower repeat. */
+  /* Indigo Blaudruck tablecloth, rendered in Blender (mockups/blender/table.py). */
   background-image:
     radial-gradient(ellipse at 50% 48%, #ffffff14, #0000 55%, #050d1d8c),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3Cg fill='%23dfe9f7' fill-opacity='.15'%3E%3Cg id='f'%3E%3Cellipse cx='14' cy='9' rx='1.800' ry='3.200'/%3E%3Cellipse cx='14' cy='19' rx='1.800' ry='3.200'/%3E%3Cellipse cx='9' cy='14' rx='3.200' ry='1.800'/%3E%3Cellipse cx='19' cy='14' rx='3.200' ry='1.800'/%3E%3C/g%3E%3Cuse href='%23f' x='28' y='28'/%3E%3Ccircle cx='42' cy='14' r='1.300'/%3E%3Ccircle cx='14' cy='42' r='1.300'/%3E%3C/g%3E%3C/svg%3E");
+    url(table/cloth.webp);
+  background-size: cover;
+  background-position: center;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
