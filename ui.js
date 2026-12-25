@@ -149,7 +149,7 @@
           const gap = handGap(n, m);
           at[c] = { x: W / 2 + k * gap, y: H - ch / 2 - 14 + k * k * ch * 0.009 - (shown ? ch * 0.16 : c === fresh ? ch * 0.11 : 0), rot: k * 2, size: 1, up: !watching() || open || shown, z: 60 + i };
         } else if (!four || p === 2) {
-          at[c] = { x: W / 2 + k * cw * m.far * (open ? 0.85 : 0.55), y: m.top + ch * m.far / 2 + (shown ? 10 : 0), rot: -k * 3, size: m.far, up: open || shown, z: 20 + i };
+          at[c] = { x: W / 2 + k * cw * m.far * (open ? 0.85 : 0.55), y: m.top + ch * m.far / 2 + (shown ? 10 : 0), rot: -k * 3, size: m.far, up: open || shown, z: 20 + i + (shown ? 10 : 0) };
         } else {
           const left = p === 1;
           at[c] = { x: left ? edge + cw * 0.34 : W - edge - cw * 0.34, y: m.cy + (left ? k : -k) * cw * 0.5 * (open ? 0.62 : 0.4), rot: (left ? 90 : -90) + k * 3, size: 0.5, up: open || shown, z: 20 + i };
@@ -672,7 +672,7 @@
     zusammen: () => 'Schnapser zusammen!', propose: () => 'Schnapser zusammen?', agree: () => 'Yes, together!', refuse: () => 'No',
     asBettler: () => 'As-Bettler!', zehner: () => 'Zehner-Gang!', kontraSchnapser: () => 'Kontra-Schnapser!',
     farben: () => 'Farben-Gang! (shows five of a suit)', kontraBauern: () => 'Kontra-Bauernschnapser!', herren: () => 'Herren-Schnapser! (shows all five trumps)',
-    kontra: () => 'Kontra!', rekontra: () => 'Rekontra!', subkontra: () => 'Subkontra!', exchange: () => `Swaps the trump ${rankName(0)}`, close: () => 'Closed!',
+    kontra: () => 'Kontra!', rekontra: () => 'Rekontra!', subkontra: () => 'Subkontra!', exchange: (e) => (e.c >= 0 ? `Swaps the ${rankName(0)} for the ${rankName(G.rank(e.c))} of ${suitName(G.suit(e.c))}` : `Swaps the trump ${rankName(0)}`), close: () => 'Closed!',
     marriage: (e) => (e.worth === 40 ? 'Forty!' : 'Twenty!'),
   };
 
@@ -887,6 +887,19 @@
       const c = move.c;
       reveal.add(G.suit(c) * 5 + (G.rank(c) === G.K ? G.Q : G.K));
     }
+    // Someone else swaps the trump jack: first the jack is laid beside the trump, then the trump goes
+    // into their hand face up and stays so a moment, so there is time to see which card they took.
+    const swapped = move.t === 'exchange' && !isYou(before.turn) ? before.trumpCard : -1;
+    if (swapped >= 0) {
+      const m = measure(), t = places(before)[swapped], jack = before.trump * 5 + G.J;
+      const x = t.x + (m.ch * 0.5 + m.cw * 0.62) * t.size, out = last[jack].x;
+      render(before, { put: { [jack]: { x, y: t.y, rot: -5, size: t.size, up: true, z: 30 } } });
+      Sound.card({ from: side(out), to: side(x), hits: 0.44 * pace(), force: 0.3, far: true });
+      said.forEach((e) => bubble(e.p, SAY[e.say]({ ...e, c: swapped })));
+      await wait(1100);
+      if (me !== run) return;
+      reveal.add(swapped);
+    }
     const delays = {};
     if (move.t === 'trump') {
       // The last two cards each go round.
@@ -913,7 +926,7 @@
       if (showy()) setTimeout(() => { if (me === run) Moments.shut(top.x, top.y, measure().cw * top.size); }, 130);
     }
     const quietPass = move.t === 'pass' && before.phase === 'kontra';
-    said.forEach((e) => bubble(e.p, SAY[e.say](e), ['marriage', 'close'].includes(e.say)));
+    if (swapped < 0) said.forEach((e) => bubble(e.p, SAY[e.say](e), ['marriage', 'close'].includes(e.say)));
     if (married) sound(married.worth === 40 ? 'forty' : 'twenty', { at: pair ? 0.3 * pace() : 0.05 });
     if (s.phase !== 'over') chat(() => Talk.moved(before, s, move, named, mood()), said.length ? 1800 : 100);
     // A card led: the leader's partner smiles or frowns at it, and may say so (see Talk.led).
@@ -933,11 +946,16 @@
       await wait(380);
       return;
     }
-    await wait(move.t === 'trump' ? 1500 : said.length ? 950 : quietPass ? 60 : 430);
+    await wait(move.t === 'trump' ? 1500 : swapped >= 0 ? 1700 : said.length ? 950 : quietPass ? 60 : 430);
+    if (swapped >= 0) reveal.delete(swapped); // the trump they took turns over in their hand
     if (me !== run) return;
     if (move.t === 'trump' && reveal.size) {
       reveal.clear();
       render();
+    }
+    if (swapped >= 0) {
+      render();
+      await wait(300);
     }
   }
 
