@@ -425,8 +425,18 @@
       el.dataset.p = p;
       el.style.left = `${x}px`;
       el.style.top = `${y}px`;
-      el.innerHTML = `<span>${esc(names()[p])}${isYou(p) ? '' : tag(p)}${badge}</span>${called ? `<span class="calls">${called}</span>` : ''}`;
+      // At the sides, what they play and the lead badge go under the name, keeping the plate narrow.
+      const extra = `${isYou(p) ? '' : tag(p)}${badge}`.trim();
+      const name = spot === ' side-seat' && extra ? `<span>${esc(names()[p])}</span><span class="play">${extra}</span>`
+        : `<span>${esc(names()[p])}${isYou(p) ? '' : tag(p)}${badge}</span>`;
+      el.innerHTML = `${name}${called ? `<span class="calls">${called}</span>` : ''}`;
       $('plates').append(el);
+      // Keep it on the screen: beside a side seat a long plate (name, announcement and badge) would
+      // run off the edge, so slide it back in.
+      const r = el.getBoundingClientRect();
+      const edge = 4;
+      const shift = r.left < edge ? edge - r.left : r.right > m.W - edge ? m.W - edge - r.right : 0;
+      if (shift) el.style.left = `${x + shift}px`;
     }
   }
   // Faces: opposite, to the left of the hand; at the sides, above the name, or beside it on a short screen.
