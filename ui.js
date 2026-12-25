@@ -383,6 +383,10 @@
       + (v.mult > 1 ? `<span class="double">×${v.mult}</span>` : '');
   }
 
+  // On a phone the other side's won tricks lie above Poldi, the First trick button under them:
+  // the foot of that button, which his name and face keep clear of.
+  const pileFoot = (m) => m.under - m.ch * 0.1 + m.cw * 0.26 + 34;
+  const pileAbove = (v, p, m) => p === 1 && match.n === 4 && !m.wide && v.taken.some((t) => G.team(t.w) === 1);
   function seat(p, m) {
     if (p === 0) return [m.W / 2, m.H - 14];
     if (match.n === 2 || p === 2) return [m.W / 2, m.top + m.ch * m.far + 14];
@@ -437,6 +441,9 @@
       const edge = 4;
       const shift = r.left < edge ? edge - r.left : r.right > m.W - edge ? m.W - edge - r.right : 0;
       if (shift) el.style.left = `${x + shift}px`;
+      // Nor over the First trick button above Poldi: there it moves down, towards his cards.
+      const down = pileAbove(v, p, m) ? pileFoot(m) + 2 - r.top : 0;
+      if (down > 0) el.style.top = `${y + down}px`;
     }
   }
   // Faces: opposite, to the left of the hand; at the sides, above the name, or beside it on a short screen.
@@ -456,15 +463,15 @@
       } else {
         const plate = $('plates').querySelector(`.plate[data-p="${p}"]`);
         const [px, py] = seat(p, m);
-        const top = py + 14 - (plate ? plate.offsetHeight : 28);
-        const first = p === 1 && !m.wide && v.taken.some((t) => G.team(t.w) === 1); // on a phone their tricks lie above him
-        const room = top - 4 - (first ? m.under - m.ch * 0.1 + m.cw * 0.26 + 34 : m.top + 4);
+        // (Where the name plate really is: it may have moved to stay on screen or clear of a pile.)
+        const r = plate ? plate.getBoundingClientRect() : { top: py - 14, bottom: py + 14, left: px - 30, right: px + 30 };
+        const room = r.top - 4 - (pileAbove(v, p, m) ? pileFoot(m) : m.top + 4); // on a phone their tricks lie above him
         f.d = Math.min(m.cw * 0.7, 92);
-        if (room >= 46) { f.d = Math.min(f.d, room); f.x = px; f.y = top - 5 - f.d / 2; }
-        else { // no room above
+        if (room >= 46) { f.d = Math.min(f.d, room); f.x = px; f.y = r.top - 5 - f.d / 2; }
+        else { // no room above: beside the name
           f.d = 42;
-          f.x = p === 1 ? px + (plate ? plate.offsetWidth : 60) / 2 + 24 : px - (plate ? plate.offsetWidth : 60) / 2 - 24;
-          f.y = py - 20;
+          f.x = p === 1 ? r.right + 24 : r.left - 24;
+          f.y = Math.min((r.top + r.bottom) / 2, r.bottom - 21);
         }
       }
       list.push(f);
@@ -474,6 +481,18 @@
   // Everybody at the table but you, by the side they are on.
   function feel(team, ours, theirs) {
     for (let p = 1; p < match.n; p++) { const m = G.team(p) === team ? ours : theirs; if (m) Faces.mood(p, m); }
+  }
+  // How they take a move everybody saw. Whoever announces a game, doubles or closes looks sly and the
+  // other side worries; a 40 takes the other side by surprise. An ace or a trump is now and then led
+  // slyly: a feeling about the card on the table, never about cards nobody has seen.
+  function react(before, move, married) {
+    const p = before.turn, t = G.team(p);
+    if (married) { feel(t, 'happy', married.worth === 40 ? 'surprise' : 'grumble'); Faces.mood(p, 'sly'); }
+    else if (move.t === 'close' || move.t === 'kontra' || (move.t === 'bid' && !G.CONTRACTS[move.type].ask)) { feel(t, null, 'worry'); Faces.mood(p, 'sly'); }
+    else if (move.t === 'bid') Faces.mood((p + 2) % 4, 'think'); // asked to play it together
+    else if (move.t === 'agree') feel(t, 'sly', 'worry');
+    else if (move.t === 'refuse') Faces.mood(before.asking.by, 'grumble');
+    else if (move.t === 'play' && !before.trick.length && (G.rank(move.c) === G.ACE || G.suit(move.c) === before.trump) && Math.random() < 0.35) Faces.mood(p, 'sly');
   }
   // You may always look again at the first trick the other side won.
   const firstLost = (v) => v.taken.find((t) => G.team(t.w) === 1);
@@ -830,6 +849,8 @@
     if (G.CONTRACTS[s.contract.type].beggar) { if (w.p !== by) feel(G.team(by), 'happy', 'grumble'); }
     else if (s.contract.type !== 'normal' && !G.ownTrick(s, w.p)) feel(1 - G.team(by), 'happy', 'grumble'); // the announcement is broken
     else if (worth >= 10) feel(G.team(w.p), trumped || worth >= 14 ? 'happy' : null, 'grumble');
+    // An ace or a ten trumped takes whoever played it by surprise.
+    if (trumped) s.trick.forEach((t) => { if (G.team(t.p) !== G.team(w.p) && G.suit(t.c) !== s.trump && [G.ACE, G.TEN].includes(G.rank(t.c))) Faces.mood(t.p, 'surprise'); });
     // A card that already led is lifted and slapped down once more; one that has just landed has done it.
     if (s.trick[s.trick.length - 1].c !== w.c && showy()) {
       const a = last[w.c];
@@ -879,8 +900,7 @@
     const from = move.t === 'play' ? last[move.c] : null;
     const force = move.t === 'play' ? weight(before, move.c) : 0;
     render(s, { delays, put: pair ? pair.put : {}, force: force && showy() ? { [move.c]: force } : {} });
-    if (married) feel(G.team(before.turn), 'happy', 'grumble');
-    else if (move.t === 'close') feel(G.team(before.turn), 'happy', 'think');
+    react(before, move, married);
     if (move.t === 'play') {
       Motion.played(move.c);
       landing(me, move.c, from, pair ? 0.3 : force, before.turn);
@@ -1415,7 +1435,7 @@
     const done = match.score[r.winner] >= G.TARGET[match.n];
     const who = sides()[r.winner];
     const wins = match.n === 4 || ours ? 'win' : 'wins';
-    feel(r.winner, 'happy', 'grumble');
+    feel(r.winner, done || r.value >= 3 ? 'laugh' : 'happy', 'grumble'); // a big win, or the match: they laugh
     const text = ['points', 'marriage'].includes(r.reason) ? '66!' : r.reason === 'made' ? `${LABEL[s.contract.type]}!` : '';
     const score = document.querySelector(r.winner ? '#them strong' : '#us strong');
     if (score && showy()) score.animate([{ scale: 1 }, { scale: 1.6, color: '#efbd45' }, { scale: 1 }], { duration: 600, delay: 250 });
