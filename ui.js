@@ -408,8 +408,10 @@
       el.style.top = `${a.y + dy * m.ch * 0.5 * a.size}px`;
       $('plates').append(el);
     }
-    // With four at the table, whoever leads the trick wears a badge until the next one is led.
-    const leads = v.n === 4 && ['play', 'settle'].includes(v.phase) ? v.leader : null;
+    // With four at the table, whoever leads the trick wears a badge until the next one is led; from
+    // the deal on, whoever will lead the first trick (forehand, or as an announcement changes it).
+    const leads = v.n !== 4 ? null : ['play', 'settle'].includes(v.phase) ? v.leader
+      : ['trump', 'bid', 'ask', 'kontra'].includes(v.phase) ? G.firstLead(v) : null;
     for (let p = 0; p < match.n; p++) {
       // Twenties and forties stay beside the name until the next deal.
       const called = (v.marriages || []).filter((x) => x.p === p).map((x) =>
@@ -1011,12 +1013,15 @@
     if (lesson) { teach(); return; }
     const moves = G.legalMoves(s);
     const has = (t) => moves.some((m) => m.t === t);
+    // Who will lead the first trick, as things stand (said unless the announcer leads it anyway).
+    const lead = (p = G.firstLead(s)) => (isYou(p) ? 'You lead. ' : `${names()[p]} leads. `);
+    const leadIf = () => (G.firstLead(s) === s.contract.by ? '' : lead());
     if (s.phase === 'trump') {
-      ask('Choose trumps', moves.map((m) => (m.suit === 'turn'
+      ask('Choose trumps. You lead.', moves.map((m) => (m.suit === 'turn'
         ? { label: 'Turn one up', move: m } : { label: suitName(m.suit), pip: m.suit, move: m })));
     } else if (s.phase === 'bid') {
       const first = s.contract.type === 'normal' && s.forehand === 0 && !s.passed.length;
-      ask(s.contract.type === 'normal' ? 'Announce anything?' : `${names()[s.contract.by]}: ${LABEL[s.contract.type]}. Go higher?`, moves.map((m) => (m.t === 'pass'
+      ask(s.contract.type === 'normal' ? `${lead()}Announce anything?` : `${names()[s.contract.by]}: ${LABEL[s.contract.type]}. ${leadIf()}Go higher?`, moves.map((m) => (m.t === 'pass'
         ? { label: first ? 'Normal game' : 'Pass', move: m, main: true }
         : { label: G.CONTRACTS[m.type].ask ? `${LABEL[m.type]}?` : LABEL[m.type], small: G.CONTRACTS[m.type].ask ? `${G.CONTRACTS[m.type].value}, asks ${names()[2]}` : String(G.CONTRACTS[m.type].value), move: m })));
     } else if (s.phase === 'ask') {
@@ -1027,7 +1032,7 @@
     } else if (s.phase === 'kontra') {
       const what = s.contract.type === 'normal' ? 'a normal game' : LABEL[s.contract.type];
       const word = { 1: 'Kontra', 2: 'Rekontra', 4: 'Subkontra' }[s.mult];
-      ask(s.mult === 1 ? `${names()[s.contract.by]} ${s.contract.by ? 'plays' : 'play'} ${what}. Double it?`
+      ask(s.mult === 1 ? `${names()[s.contract.by]} ${s.contract.by ? 'plays' : 'play'} ${what}. ${leadIf()}Double it?`
         : `They said ${s.mult === 2 ? 'Kontra' : 'Rekontra'}. Answer?`, [
         { label: s.mult === 1 ? 'No' : 'Leave it', move: { t: 'pass' }, main: true },
         { label: word, small: `×${s.mult * 2}`, move: { t: 'kontra' } }]);
