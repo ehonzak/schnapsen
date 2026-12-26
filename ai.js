@@ -528,12 +528,34 @@
   const LEVELS = {
     easy: { slips: 0.3, samples: 0, time: 0, depth: 0 },
     medium: { slips: 0.1, samples: 4, time: 60, depth: 2, careful: true },
-    hard: { slips: 0, samples: 400, time: 420, depth: 5, read: true, smart: 72 },
+    // more: a slow phone runs out of time well short of the samples, and then picks the wrong card
+    // of two close ones more often (tested). A choice still in doubt goes on for up to this long, in
+    // ms; the game shows a computer thinking longest over a close choice anyway (ui.js, thinking).
+    hard: { slips: 0, samples: 400, time: 420, more: 1200, depth: 5, read: true, smart: 72 },
   };
   const now = () => performance.now();
 
   // How clear the last choice was: points between the best card and the next, or null if unknown.
   let margin = null;
+
+  // Is the best card still in doubt? Every guess is played with every card, so the lead of the best
+  // over the next best is taken guess by guess: in doubt while that lead is under two of its standard
+  // errors, and the error is big enough to matter (over a hundredth of a game point).
+  function unsure(options, ws, bonus) {
+    const W = ws.reduce((a, b) => a + b, 0);
+    const mean = (o) => o.sum / W + bonus(o);
+    const [a, b] = options.slice().sort((x, y) => mean(y) - mean(x));
+    const lead = mean(a) - mean(b);
+    let spread = 0;
+    let w2 = 0;
+    ws.forEach((w, i) => {
+      const d = a.vals[i] - b.vals[i] - (lead - bonus(a) + bonus(b));
+      spread += w * d * d;
+      w2 += w * w;
+    });
+    const se = Math.sqrt((spread / W) * w2) / W;
+    return se > 0.01 && lead < 2 * se;
+  }
 
   function chooseCard(s, level) {
     margin = null;
@@ -544,17 +566,32 @@
     if (G.canExchange(s, me)) return { t: 'exchange' };
     if (!level.samples) return { t: 'play', c: quickCard(s) };
 
-    const options = cards.map((c) => ({ c, close: false, sum: 0 }));
-    if (G.canClose(s, me)) cards.forEach((c) => options.push({ c, close: true, sum: 0 }));
+    const options = cards.map((c) => ({ c, close: false, sum: 0, vals: [] }));
+    if (G.canClose(s, me)) cards.forEach((c) => options.push({ c, close: true, sum: 0, vals: [] }));
     if (options.length === 1) return { t: 'play', c: options[0].c };
     // Announcements end within a few tricks, so they are worth looking all the way through.
     const depth = s.n === 2 ? level.depth : s.contract.type !== 'normal' ? 5 : Math.min(level.depth, 4);
     smart = s.n === 2 ? level.smart || 0 : 0;
-    const end = now() + level.time;
+    const quick = quickCard(s);
+    // What the score adds to the average of the play-throughs: closing is a risk they do not show,
+    // and the plain choice wins a tie.
+    const bonus = (o) => (o.close ? -0.25 : 0) + (o.c === quick && !o.close ? 0.02 : 0);
+    const start = now();
+    const end = start + level.time;
+    const last = start + (level.more || level.time);
     let count = 0;
     let tries = 0;
     let total = 0; // the weights of the guesses used
-    while (count < level.samples && (count < 4 || now() < end) && tries < level.samples * 4) {
+    const ws = []; // and each of them
+    let doubt = true;
+    let checked = -8;
+    while (count < level.samples && tries < level.samples * 4) {
+      if (count >= 4 && now() >= end) {
+        // Out of its usual time: only a choice still in doubt goes on (see LEVELS, more).
+        if (now() >= last) break;
+        if (count >= checked + 8) { doubt = unsure(options, ws, bonus); checked = count; }
+        if (!doubt) break;
+      }
       tries++;
       const g = guess(s, me);
       // Hard reads the play: a guess that could not have led to what happened is dropped. With four,
@@ -566,14 +603,16 @@
         const t = G.clone(g);
         if (o.close) G.apply(t, { t: 'close' });
         G.apply(t, { t: 'play', c: o.c });
-        o.sum += (w || 1e-6) * sign * playOut(t, depth);
+        const v = sign * playOut(t, depth);
+        o.sum += (w || 1e-6) * v;
+        o.vals.push(v);
       }
       total += w || 1e-6;
+      ws.push(w || 1e-6);
       count++;
     }
-    const quick = quickCard(s);
     options.forEach((o) => {
-      o.score = o.sum / total - (o.close ? 0.25 : 0) + (o.c === quick && !o.close ? 0.02 : 0);
+      o.score = o.sum / total + bonus(o);
     });
     const pick = options.reduce((a, b) => (b.score > a.score ? b : a));
     margin = pick.score - Math.max(...options.filter((o) => o !== pick).map((o) => o.score));
