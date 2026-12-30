@@ -1594,9 +1594,19 @@
     refreshMenu();
   });
   $('menu-btn').addEventListener('click', showMenu);
-  // Leaving an online table takes a second tap.
+  // Your own match against the computer, still to be finished: a new one would replace it.
+  function unfinished() {
+    const m = net ? load(MATCH) : lesson ? lesson.old : match;
+    return !!(m && m.s && !(m.scored && m.score.some((x) => x >= G.TARGET[m.n])));
+  }
+  // Leaving an online table, or giving up a match, takes a second tap.
   $('start-btn').addEventListener('click', () => {
-    if (net && !leaving) { leaving = true; $('start-btn').textContent = 'Tap again to leave the online table'; return; }
+    if (!leaving && (net || unfinished())) {
+      leaving = true;
+      $('start-btn').textContent = !net ? 'Give up this match?'
+        : unfinished() ? 'Leave table and give up your own match?' : 'Tap again to leave the online table';
+      return;
+    }
     $('menu').close();
     newMatch();
   });

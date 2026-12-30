@@ -52,6 +52,8 @@
       turn: P(v.turn), leader: P(v.leader), dealer: P(v.dealer), forehand: P(v.forehand), closer: P(v.closer),
       contract: { ...v.contract, by: P(v.contract.by) },
       passed: v.passed.map(P), asked: v.asked.map(P),
+      asking: v.asking && { ...v.asking, by: P(v.asking.by) },
+      refused: (v.refused || []).map(T),
       trick: v.trick.map((x) => ({ ...x, p: P(x.p) })),
       taken: v.taken.map((t) => ({ ...t, w: P(t.w), cards: t.cards.slice(), players: t.players.map(P) })),
       feel: v.feel && byPlayer(v.feel),
