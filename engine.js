@@ -352,7 +352,7 @@
     if (mate !== null) {
       const worth = suit(c) === s.trump ? 40 : 20;
       const t = team(p);
-      s.known[p].push(mate);
+      if (!s.known[p].includes(mate)) s.known[p].push(mate); // (known already if it was swapped for the jack)
       s.marriages = (s.marriages || []).concat({ p, suit: suit(c), worth });
       if (s.tricks[t] || (s.n === 4 && s.tricks[t + 2])) s.points[t] += worth;
       else s.pending[t] += worth; // counts once this side has a trick
